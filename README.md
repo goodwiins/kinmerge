@@ -7,7 +7,7 @@ KinMerge is an entry for the Relate hackathon (Relate by Neo4j). It runs the
 WebAssembly, inside your browser tab. All matching, scoring, checking and exporting is Cypher
 on Relate. Nothing is uploaded.
 
-- **Live demo:** `LIVE_DEMO_URL_PLACEHOLDER` (add `#demo` to the URL to load the demo trees at once)
+- **Live demo:** https://goodwiins.github.io/kinmerge/ (open https://goodwiins.github.io/kinmerge/#demo to load the demo trees at once)
 - **Video (2 min):** `VIDEO_URL_PLACEHOLDER`
 - **Licence:** MIT ([LICENSE](LICENSE))
 - **GitHub topic:** `relate`
