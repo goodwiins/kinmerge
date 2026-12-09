@@ -38,7 +38,7 @@ describe("demo story (seed 1)", () => {
   });
 
   it("name seeding finds a set of strong matches", () => {
-    expect(seeded).toBe(240);
+    expect(seeded).toBe(242);
     const open = engine.candidates({ status: "open" });
     expect(open.filter((c) => c.score.total >= SCORE.strong).length).toBeGreaterThanOrEqual(90);
   });

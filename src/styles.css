@@ -140,7 +140,7 @@ button.small { padding: 0.25rem 0.7rem; font-size: 0.9rem; }
 .card { display: grid; gap: 0.9rem; }
 .card.stale { opacity: 0.7; }
 .card-head h2 { font-size: 1.15rem; }
-.tree-a, .tree-b { white-space: nowrap; }
+.tree-a, .tree-b { white-space: normal; }
 
 .compare { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
 .compare th, .compare td { text-align: left; padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--line); }
@@ -201,3 +201,43 @@ pre { background: #f3f5f8; border: 1px solid var(--line); border-radius: 6px; pa
   .queue ol { max-height: 14rem; }
   .hoods { grid-template-columns: 1fr; }
 }
+
+/* Long names wrap instead of pushing the card off-screen. Grid children need
+   min-width: 0, or a long word makes the whole column wider than the page. */
+.review > *, .side > *, .hoods > * { min-width: 0; }
+.tree-a, .tree-b, .card-head h2 { overflow-wrap: anywhere; }
+.compare { table-layout: fixed; }
+.compare thead th:first-child { width: 8rem; }
+.compare td, .compare th { overflow-wrap: anywhere; }
+.acc-names { overflow-wrap: anywhere; min-width: 0; }
+/* Every text in the card wraps too: reasons ("spouse looks alike: ..."),
+   anchor labels, legends and notices can all hold a long unbroken name. */
+.card, .card *, .reasons li, .notice, .notice *, .unlocked li, .flags li { overflow-wrap: anywhere; }
+.card > *, .notice > * { min-width: 0; }
+.card { max-width: 100%; }
+/* SQL-like evidence keeps its own scroll box instead of wrapping. */
+.card pre, .card .rows th, .card .rows td { overflow-wrap: normal; }
+
+/* Warnings returned by a merge the user chose against the evidence. */
+.accept-warnings { margin-top: 0.4rem; padding: 0.4rem 0.6rem; border-left: 3px solid var(--amber); background: var(--amber-soft); }
+.accept-warnings p { margin: 0; }
+.accept-warnings ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+
+/* Busy indicator. */
+.spinner {
+  display: inline-block; width: 0.85em; height: 0.85em; margin-left: 0.4rem; vertical-align: -0.1em;
+  border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+
+.queue-more { margin-top: 0.5rem; text-align: center; }
+.notice.undone { background: var(--panel); border-color: var(--accent); }
+.notice.undoFailed { background: var(--red-soft); border-color: var(--red); }
+.accepted { list-style: none; margin: 0; padding: 0; font-size: 0.88rem; max-height: 16rem; overflow: auto; }
+.accepted li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.accepted li + li { margin-top: 0.35rem; border-top: 1px solid var(--line); padding-top: 0.35rem; }
+.load-warn { margin-top: 0.3rem; font-size: 0.9rem; }
+.warn-text { color: var(--amber); }
+.report.bad { border-left-color: var(--red); }

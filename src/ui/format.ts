@@ -1,7 +1,8 @@
 import type { PersonView } from "../core/types";
 
 export function fullName(p: PersonView): string {
-  const name = `${p.given} ${p.surname}`.trim();
+  // Show the suffix ("Jr.", "Sr.") so a father and son with the same name can be told apart.
+  const name = [p.given, p.surname, p.nameSuffix ?? ""].map((s) => s.trim()).filter(Boolean).join(" ");
   return name || "(no name)";
 }
 

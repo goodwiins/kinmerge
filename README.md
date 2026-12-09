@@ -42,7 +42,9 @@ people.
    Margaret Taylor = Margaret Baker appears the same way, and the cousin-trap pairs (two
    George Bakers born 1894) are set to "not same" automatically.
 
-Keys: **J**/**K** move through the queue, **S** same, **N** not same. The full 2-minute
+Keys: **J**/**K** move through the queue, **S** same, **N** not same, **U** undo the last
+merge. Holding a key down does not repeat it, and S and N only act on the card that is on
+screen. The full 2-minute
 walk-through is in [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md), and
 `tests/demo-story.test.ts` checks every name and number in it.
 
@@ -74,21 +76,38 @@ works from any sub-path.
 1. **Load.** Both GEDCOM files are parsed by our own parser and written into Relate with
    `UNWIND $rows ... CREATE`, in one transaction per tree. Relate runs in a module Web Worker,
    in memory.
-2. **Name seeding (Cypher).** Pairs from tree A and tree B with equal Soundex of the surname
-   and of the given name, birth years within 2 (or unknown) and no sex conflict.
+2. **Name seeding.** One Cypher query reads every person's name keys; pairs are formed per key.
+   A key is the Soundex of the surname (particles such as van, de, al dropped; Kohen/Cohen,
+   Katharina/Catharina folded together) and of the first given name, for the primary name and
+   every alternate name. Weaker keys also pair a surname whose particles are written joined or
+   apart ("van der Berg" / "Vandenberg" / "Vanderberg") and a name written family name first in
+   one tree ("Wang /Xiuying/" / "Xiuying /Wang/"; such a pair is scored the right way round and
+   never shown as strong). Pairs need birth years within 2 (or unknown) and no sex conflict.
+   Placeholder given names (Living, Private, N.N., Mrs., Not Known, Unbekannt, Inconnu, Baby
+   Girl, Fnu, X, "?" ...) do not seed. A key shared by more than 400
+   people only pairs records with known birth years within 2.
 3. **Scoring.** Each pair gets an attribute score and a context score (below).
-4. **Review.** You confirm (S) or reject (N) the best candidates.
+4. **Review.** You confirm (S) or reject (N) the best candidates. Every merge can be undone:
+   press **U** or **Undo** on the notice right after it, or use **Undo** next to it in the
+   Accepted panel.
 5. **Propagation on every accept (Cypher).** The parents, spouses and children of the
-   confirmed person in both trees are paired by role and sex, with no name blocking. New pairs
+   confirmed person in both trees are paired by family role (husband, wife, child), with no name
+   blocking; a sex typo does not stop a spouse pairing, it only lowers the score. New pairs
    become `graph` candidates with the confirmed pair as their anchor, and open candidates around
    them are rescored.
 6. **Checks.** Before an accept, KinMerge refuses a merge that would make someone their own
    ancestor, or put two records of one tree into one person. After an accept it raises review
-   flags: two fathers or two mothers, a child born before a parent was 12, a child born more
-   than a year after the father died or after the mother died.
-7. **Export.** One merged GEDCOM: one INDI per merged person, families rebuilt per merged
-   couple. Warnings (unsupported tags, people who keep a second family as a child) are shown
-   before the download.
+   flags: two birth fathers or two birth mothers (parents are found by their HUSB/WIFE role,
+   not by SEX; adoptive and foster links do not count), a child born before a parent was 12, a
+   child born more than a year after the father died or after the mother died, a merged record
+   that dies before it is born or lives more than 110 years, and merged records whose birth or
+   death years are 2 or more years apart. Pairs that a merge makes impossible (a person and
+   their own descendant) leave the queue at once.
+7. **Export.** One merged GEDCOM: one INDI per merged person, and every source family kept
+   (couples, one-parent families, sibling-only families, adoptive families with their `PEDI`).
+   For merged people the most precise date and place win; every conflicting value is listed in
+   the warnings with both values and the one kept. Warnings (unsupported tags, conflicts, people
+   who keep a second family as a child) are shown before the download.
 
 ## How KinMerge uses Relate
 
@@ -198,7 +217,8 @@ All constants are in `SCORE` in [src/core/score.ts](src/core/score.ts).
   on either side drops out; the sum is divided by `max(weights present, 0.8)`, so two records
   that share only a name cannot reach a full score. Names use Jaro-Winkler after nickname and
   spelling normalisation. Years score 1 / 0.8 / 0.5 / 0.2 for a difference of 0 / 1 / 2 / 3,
-  and 0 beyond. A sex conflict sets `attr` to 0.
+  and 0 beyond. A sex conflict multiplies `attr` by 0.8 (a SEX typo is common) and caps the
+  pair below strong.
 - **Context score** `ctx` in [-0.4, 0.5], from the relatives of both records, paired one to one
   per role (confirmed pairs first): +0.25 per relative pair already confirmed as one person
   (up to +0.5); +0.08 per relative pair that only looks alike (same sex, similar given name,
@@ -208,7 +228,21 @@ All constants are in `SCORE` in [src/core/score.ts](src/core/score.ts).
   year differs by more than 3, positive context is dropped and 0.30 is subtracted
   (`ctx = max(-0.4, min(ctx, 0) - 0.3)`). Relatives can support a match; they cannot outvote
   the record itself.
-- **Total** = clamp(0.75 × attr + ctx, 0, 1). Strong from 0.85. Automatic merging in the
+- Given names compare every word: different middle names are a contradiction, a missing middle
+  name or an initial (E. for Elizabeth) is a weaker match, never a contradiction. Different
+  name suffixes (Jr / Sr, II / III), a death more than one year before the other record's
+  birth, and a merged lifespan of more than 110 years are contradictions too. These two read
+  qualified dates conservatively: `BEF 1852` is 1851 at the latest, `ABT`/`CAL`/`EST` allow 2
+  years either side, `AFT` and ranges allow every year they cover.
+- Accepting a pair that has a contradiction is still allowed (it is your decision); the accept
+  result then carries a warning, shown on the notice under the merge.
+- **Caps below strong:** a sex conflict, birth years 3 or more apart, or two known birth places
+  that clearly differ cap the total at 0.84 so the pair is never shown as strong. Places are
+  compared by their comma parts after normalisation: a differing part before a shared one is a
+  different town ("St Mary, Truro, Cornwall" / "St Mary, Penzance, Cornwall"); with a single
+  shared part ("Galicia, Brody" / "Galicia, Belz") the rest is compared as a set; a place that
+  only adds detail ("Dunmore" / "Saint Ulric Parish, Dunmore") agrees.
+- **Total** = clamp(0.75 × attr + ctx, 0, 1), then the caps above. Strong from 0.85. Automatic merging in the
   evaluation accepts from 0.50. Graph candidates below 0.30 are not stored.
 - The constants were tuned on training seeds 101-105 only (`npm run evaluate:train`) and are
   evaluated on held-out seeds 201-210.
@@ -221,8 +255,8 @@ at score 0.5; only the graph-assisted mode propagates.
 
 | Mode | Precision | Recall | F1 | True pairs found only via graph |
 |---|---|---|---|---|
-| Name only (attribute) | 0.990 ± 0.009 | 0.776 ± 0.023 | 0.870 ± 0.013 | - |
-| Graph-assisted (KinMerge) | 0.998 ± 0.004 | 1.000 ± 0.000 | 0.999 ± 0.002 | 36.4 ± 6.1 |
+| Name only (attribute) | 0.991 ± 0.008 | 0.785 ± 0.029 | 0.875 ± 0.017 | - |
+| Graph-assisted (KinMerge) | 0.998 ± 0.003 | 1.000 ± 0.000 | 0.999 ± 0.001 | 35.1 ± 6.9 |
 
 **Read these numbers with their limits:**
 
@@ -240,17 +274,36 @@ and recall against the demo truth file and how many of your merges only the grap
 
 ## Supported GEDCOM
 
-A GEDCOM 5.5.1 subset: `HEAD`, `TRLR`, `INDI`, `FAM`, `NAME` (with `GIVN`/`SURN`), `SEX`,
-`BIRT`, `DEAT`, `MARR`, `DATE`, `PLAC`, `FAMC`, `FAMS`, `HUSB`, `WIFE`, `CHIL`.
+A GEDCOM 5.5.1 subset: `HEAD`, `CHAR`, `TRLR`, `INDI`, `FAM`, `NAME` (with `NPFX`, `GIVN`,
+`NICK`, `SPFX`, `SURN`, `NSFX`, `TYPE`), `SEX`, `BIRT`, `DEAT`, `MARR`, `DATE`, `PLAC`, `FAMC`
+(with `PEDI`), `FAMS`, `HUSB`, `WIFE`, `CHIL`, and `CONC`/`CONT` continuation lines.
 
-- Only the first `NAME` and the first `BIRT`, `DEAT` and `MARR` of a record are used.
-- Only the year is read from `DATE` (the first 3- or 4-digit number).
+- Only the first `BIRT`, `DEAT` and `MARR` of a record are used; extra ones are counted as
+  `BIRT (extra)` and so on. The first non-empty `NAME` typed birth or maiden (otherwise the
+  first non-empty `NAME`) is the main name; further `NAME` records are kept as alternate names
+  with their `TYPE`, and a repeated `NAME` is kept once. A `NAME` value without slashes and
+  without `GIVN`/`SURN` is read as given names only ("Mary Ann" is a double given name; the
+  surname stays empty), with a load warning "NAME without /surname/ slashes".
+- On export the merged person keeps tree A's own main name and its `TYPE` (a name that matched
+  only as an alternate name, such as a married name, is not promoted); a fuller form of the
+  same name from tree B ("Mary Ann Rowe" for "Mary Rowe") is used instead.
+- Matching uses only the year of a `DATE`, converted to the Gregorian calendar when the date
+  names another calendar. The full date text (`BEF 1850`, `12 MAR 1822`, a French Republican
+  date) is kept and written back on export. Dates in parentheses, B.C. dates and unknown
+  calendars give no year and a load warning; their text is still written back on export.
+- Export writes a value with line breaks as the first line plus `CONT` lines, and splits a line
+  longer than 248 characters with `CONC`, so no raw line break reaches the file.
 - Other level-0 records and other level-1 tags inside `INDI` and `FAM` (`NOTE`, `SOUR`, `OBJE`,
-  `OCCU`, `RESI`, ...) are counted on load, listed in the load report, and listed again as
-  warnings before export. They are not written to the merged file.
-- Files are read as UTF-8. ANSEL-encoded files are not supported; GEDCOM 7 has not been tested.
-- Export: one `INDI` per merged person; families are rebuilt per merged couple using the
-  `HUSB`/`WIFE` roles from the source files. When the two trees name different parents that
+  `OCCU`, `RESI`, ...) are counted by tag; ignored lines deeper inside a supported tag are
+  counted by path (`BIRT.SOUR`, `NAME.NOTE`). They are listed in the load report and again as
+  warnings before export, and are not written to the merged file.
+- Files are read as UTF-8. A `CHAR` other than UTF-8 (ANSEL, ANSI), unreadable bytes or a
+  UTF-16 file give a load warning; GEDCOM 7 has not been tested.
+- Cross-reference ids with characters outside letters, digits, `_` and `-` are rewritten
+  (`@P|7@` becomes `P_7`) with one warning. Missing back-links (a `FAMC` without the matching
+  `CHIL`, a `FAMS` without `HUSB`/`WIFE`) are repaired with a warning.
+- Export: one `INDI` per merged person; families keep the `HUSB`/`WIFE` roles from the source
+  files. When the two trees name different parents that
   are not merged, the child keeps both families (two `FAMC`), the export lists a warning, and
   the Flags panel shows "has 2 different fathers/mothers" once no open candidate links those
   parents.
@@ -283,7 +336,7 @@ A GEDCOM 5.5.1 subset: `HEAD`, `TRLR`, `INDI`, `FAM`, `NAME` (with `GIVN`/`SURN`
 What KinMerge adds:
 
 1. Every confirmed match propagates through parents, spouses and children in Cypher, which finds
-   pairs whose names share nothing (married and maiden names): 36.4 true pairs per synthetic
+   pairs whose names share nothing (married and maiden names): 35.1 true pairs per synthetic
    world are found only this way.
 2. Context can also count against a match (fathers confirmed as different people, ancestor
    cycles refused), which defuses cousin traps.
@@ -316,12 +369,67 @@ docs/         RESULTS.md, DEMO-SCRIPT.md
 public/demo/  the synthetic demo trees and their truth file
 ```
 
-## Limits and future work
+## Limits and edge cases
+
+
+**What KinMerge handles**
+
+- **Calendars.** `@#DJULIAN@`, `@#DFRENCH R@` and `@#DHEBREW@` dates (and the GEDCOM 7
+  keywords) are converted to a Gregorian year for matching (`src/core/gedcom.ts`).
+- **Long values.** `CONC` and `CONT` lines are joined into the line they continue
+  before parsing.
+- **Alternate names.** Every further `NAME` record (married name, aka) is kept and
+  used for name seeding, so a woman recorded under her married name in one tree and her maiden
+  name in the other can still be paired by name. The card shows them under "Other names", and
+  the merged file keeps them (plus the other tree's name when it differs) as extra `NAME` records.
+- **Jr. and Sr..** `NSFX`, or a suffix written at the end of the given name, is read;
+  the card shows it next to the name so a father and son with the same name can be told apart,
+  and different suffixes count as a contradiction.
+- **Initials.** "E." or "J. Robert" is a weak match for "Elizabeth" or "John Robert",
+  never a contradiction.
+- **Non-Latin names.** Cyrillic and Greek are transliterated before Soundex. Scripts
+  that cannot be transliterated (CJK, Hebrew, Arabic, ...) are kept as written.
+- **Adoption.** `FAMC` with `PEDI` is read and stored on the child link, so an adopted
+  and a birth family are not mistaken for each other (no "two fathers" flag), and `PEDI` is
+  written back on export.
+- **Undo.** Any accepted merge can be undone: the engine splits the person back, reopens the
+  pairs the merge had set aside, removes the graph candidates it created that you had not
+  decided yet, and puts the pair back in the queue.
+- **Wrong files.** A file with no people (empty, binary or the wrong format) stops the load with
+  "No people found in <file>. Is it a GEDCOM file?". Load warnings are counted on the summary
+  line, and character set warnings (a file that is not UTF-8) are called out, because they can
+  garble names.
+- **Keyboard safety.** A held key does not repeat, keys are ignored while a decision is running
+  and while you type in a field or hold Ctrl, Cmd, Alt or Shift.
+
+**What it does not handle**
 
 - Only the GEDCOM subset above; notes, sources and media are dropped from the merged file.
 - One person per tree per merged person: duplicates inside one tree are not merged.
+- A "not same" decision cannot be undone yet; only merges can. Reload the trees to start over.
+- ANSEL and other non-UTF-8 files are read as UTF-8 with a warning, not decoded: accented
+  names stay garbled and may not match. Re-export them as UTF-8.
+- Loading a tree again clears every decision for both trees (the load report says how many);
+  decisions are not carried over to the new file.
 - Scores are tuned on synthetic data; real-world tuning needs real (consented) tree pairs.
 - Nothing is saved between sessions; export the merged GEDCOM before closing the tab.
+
+**Size.** Measured in Node on synthetic trees of the same size on both sides
+(one run on an Apple Silicon laptop; the browser worker adds message passing on top):
+
+| People per tree | Load both | Name seeding | Candidates | Per decision (accept + refresh + next card) |
+|---|---|---|---|---|
+| 2,000 | 0.6 s | 0.9 s | 2,971 | 0.07-0.09 s |
+| 5,000 | 1.3 s | 2.5 s | 10,601 | 0.18-0.22 s |
+| 10,000 | 2.3 s | 5.0 s | 32,345 | 0.39-0.43 s |
+
+The first flag scan after load or seeding adds about 0.4 s at 2,000 and 2.2 s at 10,000 people.
+At 30,000 people per tree seeding takes about 27 s (224,903 candidates). Accepting the parent of a family with 5,000 children
+takes about 8 s.
+The review queue shows the best 300 open candidates at a time, with a **Show more** button and
+the total count in its heading; after each decision only that page, the counts and the
+accepted list are fetched again, and the flag list only when a merge raised a flag or was
+undone.
 
 ## Licence
 

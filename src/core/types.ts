@@ -18,6 +18,19 @@ export interface GIndi {
   famc: string[];
   /** Family xrefs where this person is a spouse (FAMS), without @. */
   fams: string[];
+  /** NAME pieces kept for export: NPFX ("Rev."), NSFX ("Jr."), NICK. */
+  namePrefix?: string | null;
+  nameSuffix?: string | null;
+  nickname?: string | null;
+  /** TYPE of the primary NAME ("birth", "married" ...), when the file gives one. */
+  nameType?: string | null;
+  /** Further NAME records (married name, aka ...), in file order. */
+  altNames?: { given: string; surname: string; type: string | null }[];
+  /** The DATE values as written in the file (qualifiers, ranges, calendars), for export. */
+  birthDate?: string | null;
+  deathDate?: string | null;
+  /** FAMC pedigree per family xref, e.g. { F3: "adopted" }. Missing means birth. */
+  famcPedi?: Record<string, string>;
 }
 
 /** One family as read from a GEDCOM file. */
@@ -27,6 +40,9 @@ export interface GFam {
   wife: string | null;
   children: string[];
   marriageYear: number | null;
+  /** The MARR DATE value as written in the file, for export. */
+  marriageDate?: string | null;
+  marriagePlace?: string | null;
 }
 
 export interface GedcomDoc {
@@ -86,6 +102,10 @@ export interface PersonView {
   deathPlace: string | null;
   /** Cluster id; equal for records confirmed to be the same person. */
   cid: string;
+  /** NSFX such as "Jr." or "Sr.", when the file has one. */
+  nameSuffix?: string | null;
+  /** Other names this record is known by (married name, aka). */
+  altNames?: string[];
 }
 
 export interface LoadReport {
@@ -152,7 +172,9 @@ export type FlagKind =
   | "two-mothers"
   | "child-before-parent-12"
   | "born-after-father-death"
-  | "born-after-mother-death";
+  | "born-after-mother-death"
+  | "impossible-lifespan"
+  | "conflicting-facts";
 
 export interface Flag {
   kind: FlagKind;
@@ -172,6 +194,12 @@ export interface AcceptResult {
   rescored: number;
   /** Flags raised by this accept (subset of flags()). */
   flags: Flag[];
+  /**
+   * Set when the user merged a pair whose records contradict each other
+   * (different given names, Jr / Sr, years too far apart ...). The merge is
+   * still done, because it is the user's choice; these say what was overridden.
+   */
+  warnings?: string[];
 }
 
 export interface Stats {
@@ -216,6 +244,13 @@ export interface KinMergeEngine {
   candidate(id: string): CandidateDetail;
   accept(id: string): AcceptResult;
   reject(id: string): void;
+  /**
+   * Undo an accepted candidate: split the cluster back, remove its SAME_AS
+   * edges, set the candidate to 'rejected' (or 'open' with reopen=true),
+   * reopen candidates the accept auto-rejected, and drop graph candidates it
+   * created that are still open.
+   */
+  undo(id: string, reopen?: boolean): { ok: boolean; error?: string };
   flags(): Flag[];
   stats(): Stats;
   exportGedcom(): ExportResult;

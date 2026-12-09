@@ -3,7 +3,7 @@
 KinMerge merges two family trees. This table compares two ways of merging the same
 pairs of synthetic trees:
 
-- **Name only (attribute)**: name seeding (equal Soundex of surname and given name,
+- **Name only (attribute)**: name seeding (equal variant-aware Soundex of surname and first given name,
   birth years within 2 or unknown), then accept every candidate whose total score is at
   least 0.5. No graph propagation.
 - **Graph-assisted (KinMerge)**: the same name seeding, then repeatedly accept the best
@@ -17,8 +17,8 @@ Recall counts every person present in both trees; true pairs lost by name blocki
 
 | Mode | Precision | Recall | F1 | True pairs found only via graph |
 |---|---|---|---|---|
-| Name only (attribute) | 0.990 ± 0.009 | 0.776 ± 0.023 | 0.870 ± 0.013 | - |
-| Graph-assisted (KinMerge) | 0.998 ± 0.004 | 1.000 ± 0.000 | 0.999 ± 0.002 | 36.4 ± 6.1 |
+| Name only (attribute) | 0.991 ± 0.008 | 0.785 ± 0.029 | 0.875 ± 0.017 | - |
+| Graph-assisted (KinMerge) | 0.998 ± 0.003 | 1.000 ± 0.000 | 0.999 ± 0.001 | 35.1 ± 6.9 |
 
 "True pairs found only via graph" counts accepted true pairs whose candidate was created by
 propagation (source `graph`): name seeding never proposed them.
@@ -37,16 +37,16 @@ propagation (source `graph`): name seeding never proposed them.
 
 | Seed | True pairs | Name-only P / R | Graph P / R | Graph-only true pairs |
 |---|---|---|---|---|
-| 201 | 168 | 0.985 / 0.804 | 1.000 / 1.000 | 33 |
-| 202 | 161 | 1.000 / 0.783 | 1.000 / 1.000 | 35 |
-| 203 | 168 | 0.992 / 0.744 | 1.000 / 1.000 | 43 |
+| 201 | 168 | 0.986 / 0.815 | 1.000 / 1.000 | 31 |
+| 202 | 161 | 1.000 / 0.814 | 1.000 / 1.000 | 30 |
+| 203 | 168 | 0.992 / 0.750 | 1.000 / 1.000 | 42 |
 | 204 | 167 | 1.000 / 0.754 | 1.000 / 1.000 | 41 |
 | 205 | 170 | 0.985 / 0.776 | 0.994 / 1.000 | 38 |
-| 206 | 158 | 0.976 / 0.772 | 0.988 / 1.000 | 36 |
-| 207 | 160 | 0.977 / 0.794 | 0.994 / 1.000 | 32 |
+| 206 | 158 | 0.984 / 0.772 | 0.994 / 1.000 | 36 |
+| 207 | 160 | 0.977 / 0.806 | 0.994 / 1.000 | 30 |
 | 208 | 173 | 0.992 / 0.763 | 1.000 / 1.000 | 41 |
-| 209 | 174 | 1.000 / 0.759 | 1.000 / 1.000 | 42 |
-| 210 | 125 | 0.990 / 0.816 | 1.000 / 1.000 | 23 |
+| 209 | 174 | 1.000 / 0.764 | 1.000 / 1.000 | 41 |
+| 210 | 125 | 0.990 / 0.832 | 1.000 / 1.000 | 21 |
 
 ## Data and noise model
 

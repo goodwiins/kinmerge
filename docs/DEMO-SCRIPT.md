@@ -14,7 +14,7 @@ their maiden name in one tree and their married name in the other.
 
 Click **Load demo trees** (or open the app with `#demo` at the end of the URL, which loads it
 straight away). One line sums up the load: A 256 people, B 232. Name matching (Cypher on Relate,
-in the browser) finds **240 starting candidates**; **99 of them are strong** (score 85% or more).
+in the browser) finds **242 starting candidates**; **100 of them are strong** (score 85% or more).
 Every queue row shows names and lifespans.
 
 ## 0:30 - The cousin trap (20 s)
@@ -39,6 +39,9 @@ candidate at once, highlighted green in the queue:
   tree B her married name. Holt and Baker share no Soundex code, so name matching could never
   pair them. The graph walk did. Open "Show Cypher" to see the propagation and anchor queries and
   their rows.
+
+A wrong merge is not final: the notice has an **Undo** button (or press **U**), and every merge
+is listed with its own Undo in the Accepted panel.
 
 Back on the cousin trap: it fell from 34% to 24%, with a new reason
 **"fathers confirmed as different people"**. Richard Baker is now confirmed in both trees, and

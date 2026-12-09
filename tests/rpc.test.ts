@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { KinMergeEngine, Stats } from "../src/core/types";
+import type { Candidate, KinMergeEngine, LoadReport, PersonView, Stats, TreeId } from "../src/core/types";
 import { dispatch, ENGINE_METHODS, isEngineMethod } from "../src/worker-dispatch";
+import { buildQueue, charsetWarnings, keyAction, loadPair, loadProblems, MIN_CARD_MS, type KeyInput, type KeyState } from "../src/ui/logic";
 
 const stats: Stats = {
   people: { A: 3, B: 4 },
@@ -28,6 +29,10 @@ function fakeEngine(calls: { method: string; args: unknown[] }[]): KinMergeEngin
     },
     accept: fail,
     reject: fail,
+    undo: (id, reopen) => {
+      calls.push({ method: "undo", args: [id, reopen] });
+      return { ok: true };
+    },
     flags: () => [],
     stats: () => stats,
     exportGedcom: fail,
@@ -87,5 +92,174 @@ describe("worker dispatch", () => {
   it("treats missing args as no arguments", () => {
     const req = { id: 6, method: "stats", args: undefined as unknown as unknown[] };
     expect(dispatch(fakeEngine([]), req)).toEqual({ id: 6, ok: true, result: stats });
+  });
+});
+
+describe("worker dispatch: undo", () => {
+  it("allows undo and passes the reopen flag", () => {
+    const calls: { method: string; args: unknown[] }[] = [];
+    expect(isEngineMethod("undo")).toBe(true);
+    const res = dispatch(fakeEngine(calls), { id: 9, method: "undo", args: ["A:I1|B:I2", true] });
+    expect(res).toEqual({ id: 9, ok: true, result: { ok: true } });
+    expect(calls).toEqual([{ method: "undo", args: ["A:I1|B:I2", true] }]);
+  });
+});
+
+describe("worker dispatch: missing methods", () => {
+  it("answers with a clear error when the engine lacks an allowed method", () => {
+    const engine = { ...fakeEngine([]) } as Partial<KinMergeEngine>;
+    delete engine.undo;
+    const res = dispatch(engine as KinMergeEngine, { id: 10, method: "undo", args: ["x"] });
+    expect(res).toEqual({ id: 10, ok: false, error: "The engine does not support undo" });
+  });
+});
+
+// ------------------------------------------------------------ keyboard --
+
+const key = (k: string, extra: Partial<KeyInput> = {}): KeyInput => ({
+  key: k,
+  repeat: false,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  shiftKey: false,
+  targetTag: "BODY",
+  targetEditable: false,
+  ...extra,
+});
+const ready: KeyState = { loaded: true, busy: false, selectedId: "c1", shownId: "c1", shownAt: 0, now: 10_000 };
+
+describe("keyboard shortcuts", () => {
+  it("maps S, N, U, J and K when the card is shown and nothing is running", () => {
+    expect(keyAction(key("s"), ready)).toBe("same");
+    expect(keyAction(key("N"), ready)).toBe("notSame");
+    expect(keyAction(key("u"), ready)).toBe("undo");
+    expect(keyAction(key("j"), ready)).toBe("next");
+    expect(keyAction(key("k"), ready)).toBe("prev");
+    expect(keyAction(key("x"), ready)).toBeNull();
+  });
+
+  it("ignores auto-repeat from a held key", () => {
+    // Regression: holding S accepted one merge per repeat event, on cards never shown.
+    expect(keyAction(key("s", { repeat: true }), ready)).toBeNull();
+    expect(keyAction(key("n", { repeat: true }), ready)).toBeNull();
+  });
+
+  it("ignores decision keys while a decision is in flight", () => {
+    const busy = { ...ready, busy: true };
+    expect(keyAction(key("s"), busy)).toBeNull();
+    expect(keyAction(key("n"), busy)).toBeNull();
+    expect(keyAction(key("u"), busy)).toBeNull();
+    expect(keyAction(key("j"), busy)).toBe("next");
+  });
+
+  it("ignores S and N until the selected card has loaded and been visible briefly", () => {
+    expect(keyAction(key("s"), { ...ready, shownId: null })).toBeNull();
+    expect(keyAction(key("s"), { ...ready, shownId: "c0" })).toBeNull();
+    expect(keyAction(key("s"), { ...ready, shownAt: ready.now - MIN_CARD_MS + 1 })).toBeNull();
+    expect(keyAction(key("s"), { ...ready, shownAt: ready.now - MIN_CARD_MS })).toBe("same");
+  });
+
+  it("ignores keys typed into form fields or with a modifier held", () => {
+    for (const tag of ["INPUT", "TEXTAREA", "SELECT"]) expect(keyAction(key("s", { targetTag: tag }), ready)).toBeNull();
+    expect(keyAction(key("s", { targetEditable: true }), ready)).toBeNull();
+    for (const mod of ["ctrlKey", "metaKey", "altKey", "shiftKey"] as const) {
+      expect(keyAction(key("s", { [mod]: true }), ready)).toBeNull();
+    }
+    expect(keyAction(key("s"), { ...ready, loaded: false })).toBeNull();
+  });
+});
+
+// --------------------------------------------------------------- queue --
+
+const person = (id: string): PersonView => ({
+  id,
+  tree: id.startsWith("A") ? "A" : "B",
+  xref: id.slice(2),
+  given: "Test",
+  surname: "Person",
+  sex: "U",
+  birthYear: null,
+  birthPlace: null,
+  deathYear: null,
+  deathPlace: null,
+  cid: id,
+});
+const cand = (n: number, total: number, status: Candidate["status"] = "open"): Candidate => ({
+  id: `A:I${n}|B:I${n}`,
+  a: person(`A:I${n}`),
+  b: person(`B:I${n}`),
+  score: { attr: total, ctx: 0, total, reasons: [] },
+  source: "name",
+  status,
+  anchor: null,
+  anchorLabel: null,
+});
+
+describe("queue building", () => {
+  it("adds pinned extras below the page, drops decided ids, and sorts by score", () => {
+    const top = [cand(1, 0.9), cand(2, 0.8), cand(3, 0.7)];
+    const unlocked = cand(9, 0.2);
+    const q = buildQueue(top, [unlocked, cand(2, 0.8)], ["A:I1|B:I1"]);
+    expect(q.map((c) => c.id)).toEqual(["A:I2|B:I2", "A:I3|B:I3", "A:I9|B:I9"]);
+  });
+
+  it("keeps only open candidates", () => {
+    const q = buildQueue([cand(1, 0.9, "accepted"), cand(2, 0.5)], [cand(3, 0.6, "rejected")]);
+    expect(q.map((c) => c.id)).toEqual(["A:I2|B:I2"]);
+  });
+});
+
+// ---------------------------------------------------------------- load --
+
+const report = (tree: TreeId, fileName: string, people: number, warnings: string[] = []): LoadReport => ({
+  tree,
+  fileName,
+  people,
+  families: 0,
+  unsupported: {},
+  warnings,
+});
+
+describe("load checks", () => {
+  it("reports a tree with no people", () => {
+    expect(loadProblems([report("A", "tree-a.ged", 3), report("B", "tree-b.ged", 0)])).toEqual({
+      B: "No people found in tree-b.ged. Is it a GEDCOM file?",
+    });
+    expect(loadProblems([report("A", "a.ged", 1), report("B", "b.ged", 1)])).toEqual({});
+  });
+
+  it("picks out character set warnings", () => {
+    const r = report("A", "a.ged", 1, ["line 3: bad level", "CHAR ANSEL is not supported; text was read as UTF-8"]);
+    expect(charsetWarnings(r)).toEqual(["CHAR ANSEL is not supported; text was read as UTF-8"]);
+  });
+
+  it("resets before loading, and resets again if the engine says a tree is already loaded", async () => {
+    const calls: string[] = [];
+    let refuseOnce = true;
+    const client = {
+      reset: async () => void calls.push("reset"),
+      loadTree: async (tree: TreeId, fileName: string) => {
+        calls.push(`load ${tree}`);
+        if (tree === "B" && refuseOnce) {
+          refuseOnce = false;
+          throw new Error("tree B is already loaded; reset first");
+        }
+        return report(tree, fileName, 2);
+      },
+    };
+    const [ra, rb] = await loadPair(client, { name: "a.ged", text: "" }, { name: "b.ged", text: "" });
+    expect([ra.tree, rb.tree]).toEqual(["A", "B"]);
+    expect(calls).toEqual(["reset", "load A", "load B", "reset", "load A", "load B"]);
+  });
+
+  it("passes other load errors through", async () => {
+    const client = {
+      reset: async () => {},
+      loadTree: async (): Promise<LoadReport> => {
+        throw new Error("bad file");
+      },
+    };
+    await expect(loadPair(client, { name: "a", text: "" }, { name: "b", text: "" })).rejects.toThrow("bad file");
   });
 });

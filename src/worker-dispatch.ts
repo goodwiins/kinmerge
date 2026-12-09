@@ -23,6 +23,7 @@ const METHODS: Record<EngineMethod, true> = {
   candidate: true,
   accept: true,
   reject: true,
+  undo: true,
   flags: true,
   stats: true,
   exportGedcom: true,
@@ -55,7 +56,9 @@ export function dispatch(
     return { id: req.id, ok: false, error: `Unknown method: ${req.method}` };
   }
   try {
-    const fn = engine[req.method] as (...args: unknown[]) => unknown;
+    const fn = engine[req.method] as ((...args: unknown[]) => unknown) | undefined;
+    // An engine built from older code may lack a newer method such as undo.
+    if (typeof fn !== "function") return { id: req.id, ok: false, error: `The engine does not support ${req.method}` };
     const result = fn.apply(engine, Array.isArray(req.args) ? req.args : []);
     return { id: req.id, ok: true, result };
   } catch (err) {

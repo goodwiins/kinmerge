@@ -18,12 +18,16 @@ type Field = [label: string, get: (p: PersonView) => string | number | null];
 const FIELDS: Field[] = [
   ["Given name", (p) => p.given || null],
   ["Surname", (p) => p.surname || null],
+  ["Suffix", (p) => p.nameSuffix || null],
+  ["Other names", (p) => (p.altNames && p.altNames.length > 0 ? p.altNames.join("; ") : null)],
   ["Sex", (p) => (p.sex === "U" ? null : p.sex)],
   ["Born", (p) => p.birthYear],
   ["Birth place", (p) => p.birthPlace],
   ["Died", (p) => p.deathYear],
   ["Death place", (p) => p.deathPlace],
 ];
+
+const OPTIONAL = new Set(["Suffix", "Other names"]);
 
 function norm(v: string | number | null): string {
   return v === null ? "" : String(v).trim().toLowerCase();
@@ -73,6 +77,8 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
           {FIELDS.map(([label, get]) => {
             const va = get(a);
             const vb = get(b);
+            // Rows for optional name parts appear only when a side has them.
+            if (va === null && vb === null && OPTIONAL.has(label)) return null;
             const cls = va === null || vb === null ? (va === vb ? "" : "missing") : norm(va) === norm(vb) ? "same" : "diff";
             return (
               <tr key={label} className={cls}>
@@ -137,7 +143,11 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
         <button type="button" className="notsame" onClick={onNotSame} disabled={deciding || detail.status !== "open"}>
           Not same <kbd>N</kbd>
         </button>
-        {deciding && <span className="muted" role="status">Working…</span>}
+        {deciding && (
+          <span className="muted" role="status">
+            <span className="spinner" aria-hidden="true" /> Working…
+          </span>
+        )}
       </div>
 
       <EvidenceList evidence={detail.evidence} />

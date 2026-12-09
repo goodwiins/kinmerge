@@ -1,14 +1,26 @@
 // Candidate generation: name seeding, scoring, propagation from confirmed pairs
 // (PLAN.md "Matching" 1, 5). Relate does the graph work; score.ts does the arithmetic.
-import { SCORE, scorePair, type ScorePerson, type ScoreRelative } from "./score";
+import { CHUNK, chunks, SWAPPED } from "./load";
+import { pairContradictions, SCORE, scorePair, type ScorePerson, type ScoreRelative } from "./score";
 import type { Candidate, CandidateSource, CandidateStatus, Db, PersonView, Role, Row, ScoreBreakdown } from "./types";
 
 /** The person fields every query returns, as a map projection of `p`. */
 export const PERSON = (v: string) =>
-  `${v} {.id, .tree, .xref, .given, .surname, .sex, .by, .bp, .dy, .dp, .cid}`;
+  `${v} {.id, .tree, .xref, .given, .surname, .sex, .by, .bp, .dy, .dp, .cid, .nsfx, .alts, .bd, .dd}`;
+
+/** Alternate names stored as JSON text on the Person node (see load.ts). */
+export function parseAlts(raw: unknown): { given: string; surname: string; type: string | null }[] {
+  if (typeof raw !== "string" || raw === "") return [];
+  try {
+    const list = JSON.parse(raw) as { given?: string; surname?: string; type?: string | null }[];
+    return list.map((n) => ({ given: n.given ?? "", surname: n.surname ?? "", type: n.type ?? null }));
+  } catch {
+    return [];
+  }
+}
 
 export function toView(r: Row): PersonView {
-  return {
+  const view: PersonView = {
     id: r.id as string,
     tree: r.tree as PersonView["tree"],
     xref: r.xref as string,
@@ -21,9 +33,14 @@ export function toView(r: Row): PersonView {
     deathPlace: (r.dp as string | null) ?? null,
     cid: r.cid as string,
   };
+  // Optional fields are only set when the file has them, so plain records look as before.
+  if (r.nsfx) view.nameSuffix = r.nsfx as string;
+  const alts = parseAlts(r.alts);
+  if (alts.length > 0) view.altNames = alts.map((n) => `${n.given} ${n.surname}`.trim());
+  return view;
 }
 
-function toScorePerson(r: Row): ScorePerson {
+export function toScorePerson(r: Row): ScorePerson {
   return {
     id: r.id as string,
     tree: r.tree as string,
@@ -35,6 +52,9 @@ function toScorePerson(r: Row): ScorePerson {
     dy: (r.dy as number | null) ?? null,
     dp: (r.dp as string | null) ?? null,
     cid: r.cid as string,
+    suffix: (r.nsfx as string | null) ?? null,
+    bd: (r.bd as string | null) ?? null,
+    dd: (r.dd as string | null) ?? null,
   };
 }
 
@@ -45,21 +65,24 @@ export const label = (p: { given: string; surname: string; birthYear?: number | 
 
 // ----------------------------------------------------------------- queries --
 
-/** Name blocking: equal surname and given Soundex, birth years within ±2 or unknown. */
-export const SEED_CYPHER = `MATCH (a:Person {tree: 'A'})
-MATCH (b:Person {tree: 'B', sx: a.sx})
-WHERE a.sx <> '' AND a.gx = b.gx AND a.cid <> b.cid
-  AND (a.by IS NULL OR b.by IS NULL OR abs(a.by - b.by) <= 2)
-  AND (a.sex = b.sex OR a.sex = 'U' OR b.sex = 'U')
-  AND NOT (a)-[:MAYBE_SAME]->(b)
-RETURN a.id AS a, b.id AS b`;
+/** The fields name seeding reads for every person. Blocking itself runs in seed(). */
+export const SEED_ROWS_CYPHER = `MATCH (p:Person)
+RETURN p.id AS id, p.tree AS tree, p.nk AS nk, p.sx AS sx, p.gx AS gx, p.by AS by, p.sex AS sex, p.cid AS cid,
+       p.given AS given`;
 
-/** Parents, spouses and children of each person, with the trees present in each relative's cluster. */
+/**
+ * Parents, spouses and children of each person, with the trees present in each
+ * relative's cluster. `slot` is the parent's GEDCOM role (HUSB or WIFE) in a family
+ * where the person is a child, so father and mother do not depend on SEX.
+ */
 export const RELATIVES_CYPHER = `UNWIND $ids AS pid
 MATCH (p:Person {id: pid})-[r:PARENT_OF|SPOUSE_OF]-(q:Person)
+OPTIONAL MATCH (q)-[s:SPOUSE_IN]->(:Family)<-[:CHILD_IN]-(p)
+WITH pid, p, r, q, collect(s.role) AS slots
 MATCH (o:Person {cid: q.cid})
 RETURN pid,
   CASE WHEN type(r) = 'SPOUSE_OF' THEN 'spouse' WHEN startNode(r) = p THEN 'child' ELSE 'parent' END AS rel,
+  CASE WHEN size(slots) > 0 THEN slots[0] ELSE null END AS slot,
   ${PERSON("q")} AS q,
   collect(DISTINCT o.tree) AS cidTrees`;
 
@@ -76,25 +99,23 @@ MATCH (y)-[r2:PARENT_OF|SPOUSE_OF]-(b:Person {id: $b})
 RETURN x.id AS anchorA, y.id AS anchorB, type(r1) AS relA, type(r2) AS relB, a.id AS a, b.id AS b`;
 
 /**
- * Propagation: relatives of a confirmed cluster, paired by role and sex across
- * trees. No name blocking: a wife under her married name is found through her
- * confirmed husband, children through confirmed parents, parents through a
- * confirmed child.
+ * Propagation: the relatives of a confirmed cluster, one row per record and
+ * relative, on each side. Parents and spouses carry their GEDCOM family role
+ * (HUSB or WIFE) in `slot`, so pairing across trees follows the role and not
+ * SEX (a wife typed as SEX M is still paired with the other tree's wife). No
+ * name blocking: a wife under her married name is found through her confirmed
+ * husband, children through confirmed parents, parents through a confirmed child.
+ * Pairing happens in propagate(), so the result is linear in family size.
  */
-export const PROPAGATE_CYPHER = `MATCH (x:Person {cid: $cid, tree: 'A'})<-[:PARENT_OF]-(ra:Person)
-MATCH (y:Person {cid: $cid, tree: 'B'})<-[:PARENT_OF]-(rb:Person)
-WHERE ra.cid <> rb.cid AND (ra.sex = rb.sex OR ra.sex = 'U' OR rb.sex = 'U')
-RETURN 'parent' AS role, ra.id AS a, rb.id AS b, x.id AS via
+export const PROPAGATE_CYPHER = `MATCH (x:Person {cid: $cid})-[:CHILD_IN]->(:Family)<-[s:SPOUSE_IN]-(r:Person)
+RETURN 'parent' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.gx AS gx, r.cid AS cid, r.given AS given
 UNION ALL
-MATCH (x:Person {cid: $cid, tree: 'A'})-[:PARENT_OF]->(ra:Person)
-MATCH (y:Person {cid: $cid, tree: 'B'})-[:PARENT_OF]->(rb:Person)
-WHERE ra.cid <> rb.cid AND (ra.sex = rb.sex OR ra.sex = 'U' OR rb.sex = 'U')
-RETURN 'child' AS role, ra.id AS a, rb.id AS b, x.id AS via
+MATCH (x:Person {cid: $cid})-[:SPOUSE_IN]->(:Family)<-[s:SPOUSE_IN]-(r:Person)
+WHERE r.id <> x.id
+RETURN 'spouse' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.gx AS gx, r.cid AS cid, r.given AS given
 UNION ALL
-MATCH (x:Person {cid: $cid, tree: 'A'})-[:SPOUSE_OF]-(ra:Person)
-MATCH (y:Person {cid: $cid, tree: 'B'})-[:SPOUSE_OF]-(rb:Person)
-WHERE ra.cid <> rb.cid AND (ra.sex = rb.sex OR ra.sex = 'U' OR rb.sex = 'U')
-RETURN 'spouse' AS role, ra.id AS a, rb.id AS b, x.id AS via`;
+MATCH (x:Person {cid: $cid})-[:PARENT_OF]->(r:Person)
+RETURN 'child' AS role, x.tree AS side, null AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.gx AS gx, r.cid AS cid, r.given AS given`;
 
 const CANDIDATE_RETURN = `RETURN ${PERSON("a")} AS a, ${PERSON("b")} AS b, m {.*} AS m`;
 
@@ -107,22 +128,45 @@ export interface RelativeRow {
   cidTrees: string[];
 }
 
-/** Turn one row of RELATIVES_CYPHER into a relative with its role. */
+/** Turn one row of RELATIVES_CYPHER into a relative with its role (family role first, then sex). */
 export function relativeFromRow(r: Row): RelativeRow {
   const q = r.q as Row;
   const rel = r.rel as "spouse" | "child" | "parent";
-  const role: Role = rel !== "parent" ? rel : q.sex === "M" ? "father" : q.sex === "F" ? "mother" : "parent";
+  let role: Role = rel;
+  if (rel === "parent") {
+    const slot = r.slot as string | null | undefined;
+    role =
+      slot === "HUSB" ? "father" : slot === "WIFE" ? "mother" : q.sex === "M" ? "father" : q.sex === "F" ? "mother" : "parent";
+  }
   return { of: r.pid as string, role, person: toView(q), cidTrees: r.cidTrees as string[] };
 }
 
 export function fetchRelatives(db: Db, ids: string[]): RelativeRow[] {
-  if (ids.length === 0) return [];
-  return db.run(RELATIVES_CYPHER, { ids }).map(relativeFromRow);
+  const out: RelativeRow[] = [];
+  for (const part of chunks(ids)) out.push(...db.run(RELATIVES_CYPHER, { ids: part }).map(relativeFromRow));
+  return out;
+}
+
+/**
+ * What the two records themselves say against being one person (different
+ * given names, Jr / Sr, years too far apart ...), read from the graph now.
+ * Empty when they agree or a record is missing.
+ */
+export function recordContradictions(db: Db, a: string, b: string): string[] {
+  const people = fetchPeople(db, [a, b]);
+  const pa = people.get(a);
+  const pb = people.get(b);
+  return pa && pb ? pairContradictions(toScorePerson(pa), toScorePerson(pb)) : [];
 }
 
 function fetchPeople(db: Db, ids: string[]): Map<string, Row> {
-  const rows = db.run(`UNWIND $ids AS pid MATCH (p:Person {id: pid}) RETURN ${PERSON("p")} AS p`, { ids });
-  return new Map(rows.map((r) => [(r.p as Row).id as string, r.p as Row]));
+  const out = new Map<string, Row>();
+  for (const part of chunks(ids)) {
+    for (const r of db.run(`UNWIND $ids AS pid MATCH (p:Person {id: pid}) RETURN ${PERSON("p")} AS p`, { ids: part })) {
+      out.set((r.p as Row).id as string, r.p as Row);
+    }
+  }
+  return out;
 }
 
 const asScoreRelative = (r: RelativeRow): ScoreRelative => ({
@@ -137,28 +181,46 @@ const asScoreRelative = (r: RelativeRow): ScoreRelative => ({
     dy: r.person.deathYear,
     dp: r.person.deathPlace,
     cid: r.person.cid,
+    nsfx: r.person.nameSuffix ?? null,
   }),
   role: r.role,
   cidTrees: r.cidTrees,
 });
 
-/** Score many pairs with two batched queries (people, relatives). */
+/**
+ * Score many pairs. People and relatives are fetched in chunks of at most
+ * CHUNK ids, so no query result grows with the total number of pairs.
+ */
 export function scorePairs(db: Db, pairs: { a: string; b: string }[]): Map<string, ScoreBreakdown> {
-  const ids = [...new Set(pairs.flatMap((p) => [p.a, p.b]))];
-  const people = fetchPeople(db, ids);
-  const rels = new Map<string, ScoreRelative[]>();
-  for (const r of fetchRelatives(db, ids)) {
-    const list = rels.get(r.of) ?? [];
-    list.push(asScoreRelative(r));
-    rels.set(r.of, list);
-  }
   const out = new Map<string, ScoreBreakdown>();
-  for (const { a, b } of pairs) {
-    const pa = people.get(a);
-    const pb = people.get(b);
-    if (!pa || !pb) continue;
-    out.set(`${a}|${b}`, scorePair(toScorePerson(pa), toScorePerson(pb), rels.get(a) ?? [], rels.get(b) ?? []));
+  let group: { a: string; b: string }[] = [];
+  let ids = new Set<string>();
+  const flush = () => {
+    if (group.length === 0) return;
+    const list = [...ids];
+    const people = fetchPeople(db, list);
+    const rels = new Map<string, ScoreRelative[]>();
+    for (const r of fetchRelatives(db, list)) {
+      const l = rels.get(r.of) ?? [];
+      l.push(asScoreRelative(r));
+      rels.set(r.of, l);
+    }
+    for (const { a, b } of group) {
+      const pa = people.get(a);
+      const pb = people.get(b);
+      if (!pa || !pb) continue;
+      out.set(`${a}|${b}`, scorePair(toScorePerson(pa), toScorePerson(pb), rels.get(a) ?? [], rels.get(b) ?? []));
+    }
+    group = [];
+    ids = new Set();
+  };
+  for (const p of pairs) {
+    if (ids.size + 2 > CHUNK) flush();
+    group.push(p);
+    ids.add(p.a);
+    ids.add(p.b);
   }
+  flush();
   return out;
 }
 
@@ -172,45 +234,47 @@ interface NewCandidate {
 }
 
 function createCandidates(db: Db, list: NewCandidate[]): void {
-  if (list.length === 0) return;
-  db.run(
-    `UNWIND $rows AS r
-     MATCH (a:Person {id: r.a}), (b:Person {id: r.b})
-     CREATE (a)-[:MAYBE_SAME {score: r.total, attr: r.attr, ctx: r.ctx, reasons: r.reasons,
-       source: r.source, status: 'open', anchor: r.anchor, anchorLabel: r.anchorLabel}]->(b)`,
-    {
-      rows: list.map((c) => ({
-        a: c.a,
-        b: c.b,
-        total: c.score.total,
-        attr: c.score.attr,
-        ctx: c.score.ctx,
-        reasons: c.score.reasons,
-        source: c.source,
-        anchor: c.anchor,
-        anchorLabel: c.anchorLabel,
-      })),
-    },
-  );
+  for (const part of chunks(list)) {
+    db.run(
+      `UNWIND $rows AS r
+       MATCH (a:Person {id: r.a}), (b:Person {id: r.b})
+       CREATE (a)-[:MAYBE_SAME {score: r.total, attr: r.attr, ctx: r.ctx, reasons: r.reasons,
+         source: r.source, status: 'open', anchor: r.anchor, anchorLabel: r.anchorLabel}]->(b)`,
+      {
+        rows: part.map((c) => ({
+          a: c.a,
+          b: c.b,
+          total: c.score.total,
+          attr: c.score.attr,
+          ctx: c.score.ctx,
+          reasons: c.score.reasons,
+          source: c.source,
+          anchor: c.anchor,
+          anchorLabel: c.anchorLabel,
+        })),
+      },
+    );
+  }
 }
 
 function updateScores(db: Db, list: { a: string; b: string; score: ScoreBreakdown }[]): void {
-  if (list.length === 0) return;
-  db.run(
-    `UNWIND $rows AS r
-     MATCH (:Person {id: r.a})-[m:MAYBE_SAME]->(:Person {id: r.b})
-     SET m.score = r.total, m.attr = r.attr, m.ctx = r.ctx, m.reasons = r.reasons`,
-    {
-      rows: list.map((c) => ({
-        a: c.a,
-        b: c.b,
-        total: c.score.total,
-        attr: c.score.attr,
-        ctx: c.score.ctx,
-        reasons: c.score.reasons,
-      })),
-    },
-  );
+  for (const part of chunks(list)) {
+    db.run(
+      `UNWIND $rows AS r
+       MATCH (x:Person {id: r.a}) MATCH (x)-[m:MAYBE_SAME]->(y:Person {id: r.b})
+       SET m.score = r.total, m.attr = r.attr, m.ctx = r.ctx, m.reasons = r.reasons`,
+      {
+        rows: part.map((c) => ({
+          a: c.a,
+          b: c.b,
+          total: c.score.total,
+          attr: c.score.attr,
+          ctx: c.score.ctx,
+          reasons: c.score.reasons,
+        })),
+      },
+    );
+  }
 }
 
 export function rowToCandidate(r: Row): Candidate {
@@ -234,47 +298,201 @@ export function rowToCandidate(r: Row): Candidate {
   };
 }
 
+/**
+ * Every way to read a candidate id `${a.id}|${b.id}` as an A id and a B id.
+ * Person ids start with their tree ("A:", "B:") and an xref may itself contain
+ * '|', so the split is at a "|B:" boundary. Usually there is exactly one; an
+ * xref such as "X|B:Y" gives more than one, and callers try each against the graph.
+ */
+export function splitIds(id: string): { a: string; b: string }[] {
+  const out: { a: string; b: string }[] = [];
+  if (!id.startsWith("A:")) return out;
+  for (let i = id.indexOf("|B:"); i >= 0; i = id.indexOf("|B:", i + 1)) {
+    out.push({ a: id.slice(0, i), b: id.slice(i + 1) });
+  }
+  return out;
+}
+
+/** The first reading of a candidate id (see splitIds). Throws on an id that is not a candidate id. */
 export function splitId(id: string): { a: string; b: string } {
-  const i = id.indexOf("|");
-  if (i < 0) throw new Error(`bad candidate id ${id}`);
-  return { a: id.slice(0, i), b: id.slice(i + 1) };
+  const all = splitIds(id);
+  if (all.length === 0) throw new Error(`bad candidate id ${id}`);
+  return all[0];
+}
+
+/**
+ * The (a, b) record ids of an existing candidate edge, or null when no reading
+ * of `id` names one. Throws on an id that is not a candidate id at all.
+ */
+export function resolveId(db: Db, id: string): { a: string; b: string } | null {
+  const all = splitIds(id);
+  if (all.length === 0) throw new Error(`bad candidate id ${id}`);
+  for (const p of all) {
+    const n = db.run("MATCH (:Person {id: $a})-[m:MAYBE_SAME]->(:Person {id: $b}) RETURN count(m) AS n", p)[0].n;
+    if ((n as number) > 0) return p;
+  }
+  return null;
 }
 
 export function listCandidates(db: Db, filter: { status?: CandidateStatus; limit?: number } = {}): Candidate[] {
   const where = filter.status ? "WHERE m.status = $status" : "";
   const limit = filter.limit !== undefined ? `LIMIT ${Math.max(0, Math.floor(filter.limit))}` : "";
+  // Sort and cut on the edge first; build the person maps only for the rows returned.
   const rows = db.run(
-    `MATCH (a:Person)-[m:MAYBE_SAME]->(b:Person) ${where} ${CANDIDATE_RETURN} ORDER BY m.score DESC, m.attr DESC, a.id, b.id ${limit}`,
+    `MATCH (a:Person)-[m:MAYBE_SAME]->(b:Person) ${where}
+     WITH a, b, m ORDER BY m.score DESC, m.attr DESC, a.id, b.id ${limit}
+     ${CANDIDATE_RETURN}`,
     filter.status ? { status: filter.status } : {},
   );
   return rows.map(rowToCandidate);
 }
 
 export function getCandidate(db: Db, id: string): Candidate | null {
-  const { a, b } = splitId(id);
-  const rows = db.run(`MATCH (a:Person {id: $a})-[m:MAYBE_SAME]->(b:Person {id: $b}) ${CANDIDATE_RETURN}`, { a, b });
-  return rows.length > 0 ? rowToCandidate(rows[0]) : null;
+  for (const { a, b } of splitIds(id)) {
+    const rows = db.run(`MATCH (a:Person {id: $a})-[m:MAYBE_SAME]->(b:Person {id: $b}) ${CANDIDATE_RETURN}`, { a, b });
+    if (rows.length > 0) return rowToCandidate(rows[0]);
+  }
+  return null;
 }
 
-const getMany = (db: Db, ids: string[]): Candidate[] =>
-  ids.map((id) => getCandidate(db, id)).filter((c): c is Candidate => c !== null);
+/** Candidates for known (a, b) pairs, fetched in chunks, best first. */
+function getMany(db: Db, pairs: { a: string; b: string }[]): Candidate[] {
+  const out: Candidate[] = [];
+  for (const part of chunks(pairs)) {
+    const rows = db.run(
+      `UNWIND $pairs AS pr
+       MATCH (a:Person {id: pr.a})-[m:MAYBE_SAME]->(b:Person {id: pr.b})
+       ${CANDIDATE_RETURN}`,
+      { pairs: part },
+    );
+    out.push(...rows.map(rowToCandidate));
+  }
+  return out.sort((x, y) => y.score.total - x.score.total || y.score.attr - x.score.attr || (x.id < y.id ? -1 : 1));
+}
 
 // ------------------------------------------------------------------- seeding --
 
-/** Name seeding. Returns the number of new open candidates. */
+/** Seeding limits. A name key shared by more people than `bigBlock` needs known, close birth years. */
+export const SEED = {
+  /** Birth years within this many years, or unknown, may pair. */
+  years: 2,
+  /** Above this many people (both trees) with one name key, unknown birth years no longer pair. */
+  bigBlock: 400,
+  /**
+   * In a block above bigBlock, each record keeps at most this many partners from the other
+   * tree: the same written given name first, then the closest birth year. Without this cap a
+   * family whose 5000 children share a name code and a birth year would make 25 million pairs. Propagation uses the same limit (PROPAGATE.perRelative).
+   */
+  perPerson: 5,
+} as const;
+
+interface SeedPerson {
+  id: string;
+  by: number | null;
+  sex: string;
+  cid: string;
+  /** The given name as written, lower case, to prefer exact name matches in large blocks. */
+  given: string;
+  /** In this block only through a swapped key (given name read as surname); see nameKeys in load.ts. */
+  swapped?: boolean;
+}
+
+const sexOk = (a: string, b: string) => a === b || a === "U" || b === "U";
+
+/**
+ * Name seeding. Blocking: equal Soundex of surname and of given name, on the
+ * primary name or any alternate name (married name, aka), including the weaker
+ * keys of nameKeys in load.ts (particles joined or apart, given name and
+ * surname swapped; two swapped keys never pair), birth years within
+ * ±2 or unknown, compatible sex. The blocking runs in one pass over the
+ * people, grouped by name key, so it is linear in the number of people per
+ * key and not a self-join over all of them. A key shared by more than
+ * SEED.bigBlock people (one-name studies, generated data) only pairs records
+ * whose birth years are both known and close, and each record keeps at most
+ * SEED.perPerson partners (same written given name first), so the number of
+ * pairs stays linear in the block size.
+ * Scoring and writing run in chunks. Returns the number of new open candidates.
+ */
 export function seed(db: Db): number {
-  const pairs = db.run(SEED_CYPHER).map((r) => ({ a: r.a as string, b: r.b as string }));
-  const scores = scorePairs(db, pairs);
-  createCandidates(
-    db,
-    pairs.map((p) => ({
-      ...p,
-      score: scores.get(`${p.a}|${p.b}`)!,
-      source: "name" as const,
-      anchor: null,
-      anchorLabel: null,
-    })),
+  const blocks = new Map<string, { A: SeedPerson[]; B: SeedPerson[] }>();
+  for (const r of db.run(SEED_ROWS_CYPHER)) {
+    const keys = new Set<string>((r.nk as string[] | null) ?? [`${r.sx}|${r.gx}`]);
+    const p: SeedPerson = {
+      id: r.id as string,
+      by: (r.by as number | null) ?? null,
+      sex: (r.sex as string) ?? "U",
+      cid: r.cid as string,
+      given: String(r.given ?? "").trim().toLowerCase(),
+    };
+    const plain = new Set([...keys].filter((k) => !k.startsWith(SWAPPED)));
+    for (const raw of keys) {
+      const swapped = raw.startsWith(SWAPPED);
+      const k = swapped ? raw.slice(SWAPPED.length) : raw;
+      // No surname code, or no given-name code (placeholders such as "Living"): too weak to block on.
+      if (k.startsWith("|") || k.endsWith("|")) continue;
+      if (swapped && plain.has(k)) continue; // already in this block through a plain key
+      const block = blocks.get(k) ?? { A: [], B: [] };
+      block[r.tree === "A" ? "A" : "B"].push(swapped ? { ...p, swapped: true } : p);
+      blocks.set(k, block);
+    }
+  }
+  const existing = new Set(
+    db.run("MATCH (a:Person)-[:MAYBE_SAME]->(b:Person) RETURN a.id AS a, b.id AS b").map((r) => `${r.a}|${r.b}`),
   );
+  const found = new Map<string, { a: string; b: string }>();
+  const consider = (a: SeedPerson, b: SeedPerson) => {
+    if (a.cid === b.cid || !sexOk(a.sex, b.sex) || (a.swapped && b.swapped)) return;
+    const key = `${a.id}|${b.id}`;
+    if (existing.has(key) || found.has(key)) return;
+    found.set(key, { a: a.id, b: b.id });
+  };
+  for (const { A, B } of blocks.values()) {
+    if (A.length === 0 || B.length === 0) continue;
+    if (A.length + B.length <= SEED.bigBlock) {
+      for (const a of A) {
+        for (const b of B) {
+          if (a.by === null || b.by === null || Math.abs(a.by - b.by) <= SEED.years) consider(a, b);
+        }
+      }
+      continue;
+    }
+    // Large block: sort B by birth year and take only the window around each A year.
+    // Inside the window keep the SEED.perPerson best partners: same written given name
+    // first, then the closest birth year.
+    const bs = B.filter((b) => b.by !== null).sort((x, y) => x.by! - y.by!);
+    for (const a of A) {
+      if (a.by === null) continue;
+      let lo = 0;
+      let hi = bs.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (bs[mid].by! < a.by - SEED.years) lo = mid + 1;
+        else hi = mid;
+      }
+      const window: { b: SeedPerson; rank: number }[] = [];
+      for (let i = lo; i < bs.length && bs[i].by! <= a.by + SEED.years; i++) {
+        const b = bs[i];
+        if (b.cid === a.cid || !sexOk(a.sex, b.sex) || (a.swapped && b.swapped)) continue;
+        window.push({ b, rank: (b.given === a.given ? 0 : 100) + Math.abs(b.by! - a.by) });
+      }
+      if (window.length > SEED.perPerson) window.sort((x, y) => x.rank - y.rank);
+      for (const { b } of window.slice(0, SEED.perPerson)) consider(a, b);
+    }
+  }
+  const pairs = [...found.values()];
+  for (const part of chunks(pairs)) {
+    const scores = scorePairs(db, part);
+    createCandidates(
+      db,
+      part.map((p) => ({
+        ...p,
+        score: scores.get(`${p.a}|${p.b}`)!,
+        source: "name" as const,
+        anchor: null,
+        anchorLabel: null,
+      })),
+    );
+  }
   return pairs.length;
 }
 
@@ -282,47 +500,149 @@ export function seed(db: Db): number {
 
 const ROLE_WORD: Record<string, string> = { parent: "parent", child: "child", spouse: "spouse" };
 
+/** Pairing limits for propagation. */
+export const PROPAGATE = {
+  /** Up to this many A x B pairs per role, every pair is scored (the normal case). */
+  allPairs: 2500,
+  /** In larger families each A relative keeps at most this many B relatives, the closest first. */
+  perRelative: 5,
+} as const;
+
+interface SideRow {
+  role: string;
+  side: string;
+  slot: string | null;
+  via: string;
+  id: string;
+  sex: string;
+  by: number | null;
+  gx: string | null;
+  cid: string;
+  /** The given name as written, lower case; an exact match ranks first in very large families. */
+  given: string;
+}
+
+/** Pair the A and B relatives of one role; the output stays linear even for huge families. */
+function pairRelatives(role: string, as: SideRow[], bs: SideRow[]): { a: SideRow; b: SideRow }[] {
+  const fits = (a: SideRow, b: SideRow) => {
+    if (a.cid === b.cid) return false;
+    // Parents and spouses: same family role (HUSB with HUSB, WIFE with WIFE).
+    if (role !== "child" && a.slot && b.slot) return a.slot === b.slot;
+    // Children of a confirmed parent: a sex typo in one tree must not hide the
+    // pair, so a sex conflict is allowed when the given names look alike; the
+    // score then lowers it and keeps it below 'strong'.
+    if (sexOk(a.sex, b.sex)) return true;
+    return role === "child" && !!a.gx && a.gx === b.gx;
+  };
+  const out: { a: SideRow; b: SideRow }[] = [];
+  if (as.length * bs.length <= PROPAGATE.allPairs) {
+    for (const a of as) for (const b of bs) if (fits(a, b)) out.push({ a, b });
+    return out;
+  }
+  // A very large family: only look-alikes (same given-name code, or birth years within the gate),
+  // the same written given name first, then the same name code, then the closest birth year.
+  for (const a of as) {
+    const near: { b: SideRow; rank: number }[] = [];
+    for (const b of bs) {
+      if (!fits(a, b)) continue;
+      const sameName = !!a.gx && a.gx === b.gx;
+      const gap = a.by !== null && b.by !== null ? Math.abs(a.by - b.by) : null;
+      if (!sameName && (gap === null || gap > SCORE.yearGate)) continue;
+      const sameGiven = a.given !== "" && a.given === b.given;
+      near.push({ b, rank: (sameGiven ? 0 : 2000) + (sameName ? 0 : 1000) + (gap ?? 500) });
+    }
+    near.sort((x, y) => x.rank - y.rank);
+    for (const n of near.slice(0, PROPAGATE.perRelative)) out.push({ a, b: n.b });
+  }
+  return out;
+}
+
+/** Open candidates (a, b, score) that touch any of these person ids. */
+function openTouching(db: Db, ids: string[]): { a: string; b: string; old: number }[] {
+  const seen = new Map<string, { a: string; b: string; old: number }>();
+  for (const part of chunks(ids)) {
+    for (const r of db.run(
+      `UNWIND $ids AS pid
+       MATCH (x:Person {id: pid}) MATCH (x)-[m:MAYBE_SAME {status: 'open'}]-(:Person)
+       RETURN startNode(m).id AS a, endNode(m).id AS b, m.score AS score`,
+      { ids: part },
+    )) {
+      seen.set(`${r.a}|${r.b}`, { a: r.a as string, b: r.b as string, old: r.score as number });
+    }
+  }
+  return [...seen.values()];
+}
+
+/** Rescore the open candidates that touch these person ids. Returns how many scores changed. */
+export function rescoreAround(db: Db, ids: string[], skip: Set<string> = new Set()): number {
+  const open = openTouching(db, ids).filter((r) => !skip.has(`${r.a}|${r.b}`));
+  const rescores = scorePairs(db, open);
+  const changed = open
+    .map((o) => ({ ...o, score: rescores.get(`${o.a}|${o.b}`)! }))
+    .filter((o) => o.score && o.score.total !== o.old);
+  updateScores(db, changed);
+  return changed.length;
+}
+
 /**
  * After cluster `cid` was confirmed by `anchor` (a candidate id), create graph
  * candidates for its relatives and rescore open candidates touching them.
  * Idempotent: a second call creates nothing and changes no score.
  */
 export function propagate(db: Db, cid: string, anchor: string): { created: Candidate[]; rescored: number } {
-  const found = db.run(PROPAGATE_CYPHER, { cid }).map((r) => ({
+  const rows: SideRow[] = db.run(PROPAGATE_CYPHER, { cid }).map((r) => ({
     role: r.role as string,
-    a: r.a as string,
-    b: r.b as string,
+    side: r.side as string,
+    slot: (r.slot as string | null) ?? null,
     via: r.via as string,
+    id: r.id as string,
+    sex: (r.sex as string) ?? "U",
+    by: (r.by as number | null) ?? null,
+    gx: (r.gx as string | null) ?? null,
+    cid: r.cid as string,
+    given: String(r.given ?? "").trim().toLowerCase(),
   }));
-  const relIds = db
-    .run("MATCH (:Person {cid: $cid})-[:PARENT_OF|SPOUSE_OF]-(r:Person) RETURN DISTINCT r.id AS id", { cid })
-    .map((r) => r.id as string);
+  const relIds = [...new Set(rows.map((r) => r.id))];
+
+  // Pair per role, A side with B side. A relative reached through two families counts once per role.
+  const found = new Map<string, { role: string; a: string; b: string; via: string }>();
+  for (const role of ["parent", "child", "spouse"]) {
+    const side = (t: "A" | "B") => {
+      const m = new Map<string, SideRow>();
+      for (const r of rows) if (r.role === role && r.side === t) m.set(`${r.id}|${r.slot}`, r);
+      return [...m.values()];
+    };
+    for (const { a, b } of pairRelatives(role, side("A"), side("B"))) {
+      const key = `${a.id}|${b.id}`;
+      if (!found.has(key)) found.set(key, { role, a: a.id, b: b.id, via: a.via });
+    }
+  }
+  const pairs = [...found.values()];
 
   // Existing edges and cluster settlement for the found pairs.
-  const unique = new Map<string, (typeof found)[number]>();
-  for (const f of found) if (!unique.has(`${f.a}|${f.b}`)) unique.set(`${f.a}|${f.b}`, f);
-  const pairs = [...unique.values()];
-  const existing = new Set(
-    db
-      .run(
-        `UNWIND $pairs AS pr
-         MATCH (:Person {id: pr.a})-[m:MAYBE_SAME]->(:Person {id: pr.b})
-         RETURN pr.a + '|' + pr.b AS id`,
-        { pairs: pairs.map(({ a, b }) => ({ a, b })) },
-      )
-      .map((r) => r.id as string),
-  );
-  const settled = new Set(
-    db
-      .run(
-        `UNWIND $ids AS pid
-         MATCH (p:Person {id: pid}), (o:Person {cid: p.cid})
-         WHERE o.tree <> p.tree
-         RETURN DISTINCT pid`,
-        { ids: [...new Set(pairs.flatMap((p) => [p.a, p.b]))] },
-      )
-      .map((r) => r.pid as string),
-  );
+  const existing = new Set<string>();
+  for (const part of chunks(pairs)) {
+    for (const r of db.run(
+      `UNWIND $pairs AS pr
+       MATCH (x:Person {id: pr.a}) MATCH (x)-[m:MAYBE_SAME]->(y:Person {id: pr.b})
+       RETURN pr.a + '|' + pr.b AS id`,
+      { pairs: part.map(({ a, b }) => ({ a, b })) },
+    )) {
+      existing.add(r.id as string);
+    }
+  }
+  const settled = new Set<string>();
+  for (const part of chunks([...new Set(pairs.flatMap((p) => [p.a, p.b]))])) {
+    for (const r of db.run(
+      `UNWIND $ids AS pid
+       MATCH (p:Person {id: pid}), (o:Person {cid: p.cid})
+       WHERE o.tree <> p.tree
+       RETURN DISTINCT pid`,
+      { ids: part },
+    )) {
+      settled.add(r.pid as string);
+    }
+  }
   const fresh = pairs.filter((p) => !existing.has(`${p.a}|${p.b}`) && !settled.has(p.a) && !settled.has(p.b));
   const anchorPerson = fetchPeople(db, [...new Set(fresh.map((p) => p.via))]);
   const scores = scorePairs(db, fresh);
@@ -344,19 +664,6 @@ export function propagate(db: Db, cid: string, anchor: string): { created: Candi
   const createdIds = new Set(toCreate.map((c) => `${c.a}|${c.b}`));
 
   // Rescore open candidates that touch any relative of the cluster.
-  const open = db
-    .run(
-      `MATCH (a:Person)-[m:MAYBE_SAME {status: 'open'}]->(b:Person)
-       WHERE a.id IN $ids OR b.id IN $ids
-       RETURN a.id AS a, b.id AS b, m.score AS score`,
-      { ids: relIds },
-    )
-    .map((r) => ({ a: r.a as string, b: r.b as string, old: r.score as number }))
-    .filter((r) => !createdIds.has(`${r.a}|${r.b}`));
-  const rescores = scorePairs(db, open);
-  const changed = open
-    .map((o) => ({ ...o, score: rescores.get(`${o.a}|${o.b}`)! }))
-    .filter((o) => o.score && o.score.total !== o.old);
-  updateScores(db, changed);
-  return { created: getMany(db, [...createdIds]), rescored: changed.length };
+  const rescored = rescoreAround(db, relIds, createdIds);
+  return { created: getMany(db, toCreate.map(({ a, b }) => ({ a, b }))), rescored };
 }

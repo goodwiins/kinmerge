@@ -1,20 +1,25 @@
 import { useState } from "react";
-import type { LoadReport } from "../core/types";
+import type { LoadReport, TreeId } from "../core/types";
 import { plural } from "./format";
+import { charsetWarnings } from "./logic";
 
 interface Props {
   busy: boolean;
   reports: LoadReport[];
+  /** Per tree, why the file cannot be used (for example it holds no people). */
+  problems: Partial<Record<TreeId, string>>;
   seeded: number | null;
   onDemo: () => void;
   onFiles: (a: File, b: File) => void;
 }
 
-export function LoadPanel({ busy, reports, seeded, onDemo, onFiles }: Props) {
+export function LoadPanel({ busy, reports, problems, seeded, onDemo, onFiles }: Props) {
   const [fileA, setFileA] = useState<File | null>(null);
   const [fileB, setFileB] = useState<File | null>(null);
 
-  const loaded = !busy && reports.length > 0;
+  const hasProblem = Object.keys(problems).length > 0;
+  const loaded = !busy && reports.length === 2 && !hasProblem;
+  const warningCount = reports.reduce((n, r) => n + r.warnings.length, 0);
   const controls = (
     <div className="load-row">
       <button type="button" className="primary" onClick={onDemo} disabled={busy}>
@@ -54,6 +59,16 @@ export function LoadPanel({ busy, reports, seeded, onDemo, onFiles }: Props) {
             </>
           )}
         </p>
+        {warningCount > 0 && (
+          <p className="load-warn" role="status">
+            <span className="badge warn">{plural(warningCount, "load warning")}</span>{" "}
+            {reports
+              .filter((r) => charsetWarnings(r).length > 0)
+              .map((r) => `${r.fileName}: ${plural(charsetWarnings(r).length, "character set warning")}; some names may be garbled.`)
+              .join(" ")}{" "}
+            Open the load reports below to read them.
+          </p>
+        )}
         <details>
           <summary>Load reports, warnings and other files</summary>
           <div className="reports">
@@ -71,21 +86,43 @@ export function LoadPanel({ busy, reports, seeded, onDemo, onFiles }: Props) {
     <section className="panel" aria-labelledby="load-title">
       <h2 id="load-title">1. Load two trees</h2>
       {controls}
-      {busy && <p className="status" role="status">Loading trees into Relate…</p>}
+      {busy && (
+        <p className="status" role="status">
+          <span className="spinner" aria-hidden="true" /> Loading trees into Relate…
+        </p>
+      )}
+      {!busy && hasProblem && reports.length > 0 && (
+        <div className="reports">
+          {reports.map((r) => (
+            <ReportView key={r.tree} report={r} problem={problems[r.tree]} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
 
-function ReportView({ report }: { report: LoadReport }) {
+function ReportView({ report, problem }: { report: LoadReport; problem?: string }) {
   const tags = Object.entries(report.unsupported).sort((x, y) => y[1] - x[1]);
+  const charset = charsetWarnings(report);
   return (
-    <div className="report">
+    <div className={problem ? "report bad" : "report"}>
       <h3>
         Tree {report.tree}: <span className="mono">{report.fileName}</span>
       </h3>
       <p>
         {plural(report.people, "person", "people")}, {plural(report.families, "family", "families")}
       </p>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
+      {charset.length > 0 && (
+        <p className="warn-text">
+          {plural(charset.length, "character set warning")}: names with accents or non-Latin letters may be garbled.
+        </p>
+      )}
       {tags.length > 0 && (
         <p className="muted">
           Unsupported tags (kept out of the merge): {tags.map(([t, n]) => `${t} ×${n}`).join(", ")}
@@ -93,7 +130,9 @@ function ReportView({ report }: { report: LoadReport }) {
       )}
       {report.warnings.length > 0 && (
         <details>
-          <summary>{plural(report.warnings.length, "warning")}</summary>
+          <summary>
+            <strong className="warn-text">{plural(report.warnings.length, "warning")}</strong>
+          </summary>
           <ul className="warnings">
             {report.warnings.map((w, i) => (
               <li key={i}>{w}</li>

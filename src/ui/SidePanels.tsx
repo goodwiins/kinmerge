@@ -1,7 +1,8 @@
 import { useState } from "react";
-import type { EvalResult, ExportResult, Flag } from "../core/types";
+import type { Candidate, EvalResult, ExportResult, Flag } from "../core/types";
 import type { KinMergeClient } from "../client";
-import { errorText, pct } from "./format";
+import { errorText, pct, personLabel } from "./format";
+import { QUEUE_PAGE } from "./logic";
 
 export function FlagsPanel({ flags }: { flags: Flag[] }) {
   return (
@@ -16,6 +17,49 @@ export function FlagsPanel({ flags }: { flags: Flag[] }) {
               <span className="badge warn">{f.kind}</span> {f.message}
             </li>
           ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Every accepted merge, each with an Undo button. Shows one page at a time. */
+export function AcceptedPanel({
+  accepted,
+  busy,
+  onUndo,
+}: {
+  accepted: Candidate[];
+  busy: boolean;
+  onUndo: (c: Candidate) => void;
+}) {
+  const [limit, setLimit] = useState(QUEUE_PAGE);
+  const shown = accepted.slice(0, limit);
+  return (
+    <section className="panel" aria-labelledby="accepted-title">
+      <h2 id="accepted-title">Accepted ({accepted.length})</h2>
+      {accepted.length === 0 ? (
+        <p className="muted">No merges yet. Merges you accept are listed here and can be undone.</p>
+      ) : (
+        <ul className="accepted">
+          {shown.map((c) => (
+            <li key={c.id}>
+              <span className="acc-names">
+                {personLabel(c.a)} = {personLabel(c.b)}
+                {c.source === "graph" && <span className="badge graph">graph</span>}
+              </span>
+              <button type="button" className="small" onClick={() => onUndo(c)} disabled={busy}>
+                Undo
+              </button>
+            </li>
+          ))}
+          {accepted.length > shown.length && (
+            <li>
+              <button type="button" className="small" onClick={() => setLimit((n) => n + QUEUE_PAGE)}>
+                Show {Math.min(QUEUE_PAGE, accepted.length - shown.length)} more
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </section>

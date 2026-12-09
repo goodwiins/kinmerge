@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { AcceptResult, Candidate, CandidateDetail, EvalResult, Flag, LoadReport, Stats, TruthPair } from "./core/types";
+import type { AcceptResult, Candidate, CandidateDetail, EvalResult, Flag, LoadReport, Stats, TreeId, TruthPair } from "./core/types";
 import { CRASH_MESSAGE, type KinMergeClient } from "./client";
 import { CandidateCard } from "./ui/CandidateCard";
 import { LoadPanel } from "./ui/LoadPanel";
 import { Queue } from "./ui/Queue";
-import { ExportPanel, FlagsPanel, ResultsPanel, type GraphGain } from "./ui/SidePanels";
+import { AcceptedPanel, ExportPanel, FlagsPanel, ResultsPanel, type GraphGain } from "./ui/SidePanels";
 import { StatsBar } from "./ui/StatsBar";
 import { DEMO } from "./ui/demo";
 import { errorText, personLabel, plural } from "./ui/format";
+import { buildQueue, keyAction, loadPair, loadProblems, QUEUE_PAGE } from "./ui/logic";
 
 interface Source {
   name: string;
@@ -15,9 +16,11 @@ interface Source {
 }
 
 type Notice =
-  | { kind: "accepted"; label: string; result: AcceptResult }
+  | { kind: "accepted"; id: string; label: string; result: AcceptResult }
   | { kind: "refused"; label: string; error: string }
-  | { kind: "rejected"; label: string };
+  | { kind: "rejected"; id: string; label: string }
+  | { kind: "undone"; label: string }
+  | { kind: "undoFailed"; label: string; error: string };
 
 async function fetchText(url: string): Promise<string> {
   const res = await fetch(url);
@@ -37,13 +40,30 @@ function guideStep(accepted: Set<string>): 0 | 1 | 2 | 3 {
 
 const pairLabel = (c: Candidate) => `${personLabel(c.a)} = ${personLabel(c.b)}`;
 
+interface RefreshOptions {
+  /** Demo truth; defaults to the current one. */
+  t?: TruthPair[] | null;
+  /** Open candidates to keep in the queue even when they are below the top page. */
+  extras?: Candidate[];
+  /** Ids decided since the last fetch; dropped from the queue. */
+  removed?: string[];
+  /** Also refetch the full flag list (load, undo, or an accept that raised flags). */
+  flags?: boolean;
+  /** How many open candidates to fetch; defaults to the current page size. */
+  limit?: number;
+}
+
 export default function App({ client }: { client: KinMergeClient }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reports, setReports] = useState<LoadReport[]>([]);
+  const [problems, setProblems] = useState<Partial<Record<TreeId, string>>>({});
   const [seeded, setSeeded] = useState<number | null>(null);
   const [truth, setTruth] = useState<TruthPair[] | null>(null);
   const [queue, setQueue] = useState<Candidate[]>([]);
+  const [queueLimit, setQueueLimit] = useState(QUEUE_PAGE);
+  const [pinned, setPinned] = useState<Candidate[]>([]);
+  const [accepted, setAccepted] = useState<Candidate[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [flags, setFlags] = useState<Flag[]>([]);
   const [evalResult, setEvalResult] = useState<EvalResult | null>(null);
@@ -51,6 +71,7 @@ export default function App({ client }: { client: KinMergeClient }) {
   const [detail, setDetail] = useState<CandidateDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [shownAt, setShownAt] = useState(0);
   const [version, setVersion] = useState(0);
   const [deciding, setDeciding] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -60,14 +81,21 @@ export default function App({ client }: { client: KinMergeClient }) {
   const [guideOpen, setGuideOpen] = useState(true);
   const [scrollTick, setScrollTick] = useState(0);
   const mainRef = useRef<HTMLDivElement>(null);
+  // Set synchronously when a decision starts, so a second key press that arrives
+  // before React re-renders is still ignored.
+  const busyRef = useRef(false);
 
-  const loaded = reports.length === 2;
+  const loaded = reports.length === 2 && Object.keys(problems).length === 0;
 
   function clearTrees() {
     setReports([]);
+    setProblems({});
     setSeeded(null);
     setTruth(null);
     setQueue([]);
+    setQueueLimit(QUEUE_PAGE);
+    setPinned([]);
+    setAccepted([]);
     setStats(null);
     setFlags([]);
     setEvalResult(null);
@@ -85,43 +113,59 @@ export default function App({ client }: { client: KinMergeClient }) {
     setError(msg);
   }
 
-  /** Reload queue, stats, flags and results; returns the sorted queue. */
-  async function refresh(t: TruthPair[] | null = truth): Promise<Candidate[]> {
-    const [open, s, f, ev, done] = await Promise.all([
-      client.candidates({ status: "open" }),
+  /**
+   * Reload what a decision can change: the top page of open candidates (not the
+   * whole list), the counts, the accepted list and, when asked, the flags.
+   * Returns the new queue, best first.
+   */
+  async function refresh(opts: RefreshOptions = {}): Promise<Candidate[]> {
+    const t = opts.t === undefined ? truth : opts.t;
+    const [top, s, f, ev, done] = await Promise.all([
+      client.candidates({ status: "open", limit: opts.limit ?? queueLimit }),
       client.stats(),
-      client.flags(),
+      opts.flags ? client.flags() : Promise.resolve(null),
       t ? client.evaluate(t) : Promise.resolve(null),
-      t ? client.candidates({ status: "accepted" }) : Promise.resolve([]),
+      client.candidates({ status: "accepted" }),
     ]);
-    const sorted = [...open].sort((x, y) => y.score.total - x.score.total);
-    setQueue(sorted);
+    const q = buildQueue(top, opts.extras ?? [], opts.removed ?? []);
+    setQueue(q);
     setStats(s);
-    setFlags(f);
+    if (f) setFlags(f);
     setEvalResult(ev);
+    setAccepted(done);
+    setAcceptedIds(new Set(done.map((c) => c.id)));
     if (t) {
       const truthSet = new Set(t.map((p) => `${p.a}|${p.b}`));
       const trueDone = done.filter((c) => truthSet.has(`${c.a.xref}|${c.b.xref}`));
       setGain({ truthTotal: truthSet.size, merged: trueDone.length, viaGraph: trueDone.filter((c) => c.source === "graph").length });
     } else setGain(null);
     setVersion((v) => v + 1);
-    return sorted;
+    return q;
   }
 
   async function load(getSources: () => Promise<{ a: Source; b: Source; truth: TruthPair[] | null }>) {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setLoading(true);
     setError(null);
     clearTrees();
     try {
       const src = await getSources();
-      await client.reset();
-      const ra = await client.loadTree("A", src.a.name, src.a.text);
-      const rb = await client.loadTree("B", src.b.name, src.b.text);
+      const [ra, rb] = await loadPair(client, src.a, src.b);
+      // A file with no people is almost always the wrong file: stop before seeding.
+      const bad = loadProblems([ra, rb]);
+      if (Object.keys(bad).length > 0) {
+        setReports([ra, rb]);
+        setProblems(bad);
+        setError(Object.values(bad).join(" "));
+        return;
+      }
       const n = await client.seedCandidates();
+      // Set the reports only now, so a failed seed does not open an empty review.
       setReports([ra, rb]);
       setSeeded(n);
       setTruth(src.truth);
-      const q = await refresh(src.truth);
+      const q = await refresh({ t: src.truth, flags: true, limit: QUEUE_PAGE });
       // Demo: open on Richard Baker, the pair whose confirmation shows the cascade.
       const start = src.truth ? q.find((c) => c.id === DEMO.richard) : undefined;
       setSelectedId((start ?? q[0])?.id ?? null);
@@ -129,6 +173,7 @@ export default function App({ client }: { client: KinMergeClient }) {
     } catch (err) {
       fail(err);
     } finally {
+      busyRef.current = false;
       setLoading(false);
     }
   }
@@ -178,7 +223,11 @@ export default function App({ client }: { client: KinMergeClient }) {
     setDetailError(null);
     client
       .candidate(selectedId)
-      .then((d) => live && setDetail(d))
+      .then((d) => {
+        if (!live) return;
+        setDetail(d);
+        setShownAt(performance.now());
+      })
       .catch((err) => {
         if (!live) return;
         setDetail(null);
@@ -193,7 +242,8 @@ export default function App({ client }: { client: KinMergeClient }) {
 
   async function decide(same: boolean) {
     const current = queue.find((c) => c.id === selectedId);
-    if (!current || deciding) return;
+    if (!current || busyRef.current) return;
+    busyRef.current = true;
     const index = queue.indexOf(current);
     const label = pairLabel(current);
     setDeciding(true);
@@ -205,10 +255,10 @@ export default function App({ client }: { client: KinMergeClient }) {
           setNotice({ kind: "refused", label, error: result.error ?? "The engine refused this merge." });
           return;
         }
-        setNotice({ kind: "accepted", label, result });
+        setNotice({ kind: "accepted", id: current.id, label, result });
         setFresh((prev) => new Set([...prev, ...result.newCandidates.map((c) => c.id)]));
-        setAcceptedIds((prev) => new Set([...prev, current.id]));
-        const q = await refresh();
+        setPinned(result.newCandidates);
+        const q = await refresh({ extras: result.newCandidates, removed: [current.id], flags: result.flags.length > 0 });
         // Follow the cascade: open the best candidate this merge unlocked. In the guided
         // demo, after Mary go on to her son George.
         const inQueue = (id: string) => q.find((c) => c.id === id);
@@ -220,14 +270,65 @@ export default function App({ client }: { client: KinMergeClient }) {
         setSelectedId((guided ?? unlocked ?? q[Math.min(index, q.length - 1)])?.id ?? null);
       } else {
         await client.reject(current.id);
-        setNotice({ kind: "rejected", label });
-        const q = await refresh();
+        setNotice({ kind: "rejected", id: current.id, label });
+        const q = await refresh({ extras: pinned, removed: [current.id] });
         setSelectedId(q[Math.min(index, q.length - 1)]?.id ?? null);
       }
       setScrollTick((n) => n + 1);
     } catch (err) {
       fail(err);
     } finally {
+      busyRef.current = false;
+      setDeciding(false);
+    }
+  }
+
+  /**
+   * Undo an accepted merge: the engine splits the cluster, reopens the pairs the
+   * merge auto-rejected, drops graph candidates it created, and puts this pair
+   * back in the queue as open so it can be decided again.
+   */
+  async function undoAccept(id: string, label: string) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setDeciding(true);
+    setError(null);
+    try {
+      const r = await client.undo(id, true);
+      if (!r.ok) {
+        setNotice({ kind: "undoFailed", label, error: r.error ?? "The engine could not undo this merge." });
+        return;
+      }
+      setNotice({ kind: "undone", label });
+      // The reopened pair may score below the top page; fetch it so it stays selectable.
+      const back = await client.candidate(id).then(
+        (c): Candidate[] => [c],
+        (): Candidate[] => [],
+      );
+      setPinned([]);
+      const q = await refresh({ extras: back, flags: true });
+      setSelectedId(q.find((c) => c.id === id)?.id ?? q[0]?.id ?? null);
+      setScrollTick((n) => n + 1);
+    } catch (err) {
+      fail(err);
+    } finally {
+      busyRef.current = false;
+      setDeciding(false);
+    }
+  }
+
+  async function showMore() {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setDeciding(true);
+    const limit = queueLimit + QUEUE_PAGE;
+    try {
+      setQueueLimit(limit);
+      await refresh({ extras: pinned, limit });
+    } catch (err) {
+      fail(err);
+    } finally {
+      busyRef.current = false;
       setDeciding(false);
     }
   }
@@ -242,16 +343,34 @@ export default function App({ client }: { client: KinMergeClient }) {
   // Keyboard shortcuts. The ref always holds the latest handler.
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
   onKey.current = (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || !loaded) return;
     const t = e.target as HTMLElement | null;
-    if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
-    const key = e.key.toLowerCase();
-    if (key === "s") void decide(true);
-    else if (key === "n") void decide(false);
-    else if (key === "j") move(1);
-    else if (key === "k") move(-1);
-    else return;
+    const action = keyAction(
+      {
+        key: e.key,
+        repeat: e.repeat,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        shiftKey: e.shiftKey,
+        targetTag: t?.tagName ?? null,
+        targetEditable: !!t?.isContentEditable,
+      },
+      {
+        loaded,
+        busy: busyRef.current || loading,
+        selectedId,
+        shownId: detailLoading ? null : (detail?.id ?? null),
+        shownAt,
+        now: performance.now(),
+      },
+    );
+    if (!action) return;
     e.preventDefault();
+    if (action === "same") void decide(true);
+    else if (action === "notSame") void decide(false);
+    else if (action === "next") move(1);
+    else if (action === "prev") move(-1);
+    else if (action === "undo" && notice?.kind === "accepted") void undoAccept(notice.id, notice.label);
   };
   useEffect(() => {
     const handler = (e: KeyboardEvent) => onKey.current(e);
@@ -268,7 +387,14 @@ export default function App({ client }: { client: KinMergeClient }) {
       </header>
 
       <main>
-        <LoadPanel busy={loading} reports={reports} seeded={seeded} onDemo={loadDemo} onFiles={loadFiles} />
+        <LoadPanel
+          busy={loading}
+          reports={reports}
+          problems={problems}
+          seeded={seeded}
+          onDemo={loadDemo}
+          onFiles={loadFiles}
+        />
 
         {error && (
           <div className="error-banner" role="alert">
@@ -279,7 +405,7 @@ export default function App({ client }: { client: KinMergeClient }) {
           </div>
         )}
 
-        {!loaded && !loading && (
+        {!loaded && !loading && reports.length === 0 && (
           <section className="panel empty">
             <h2>Try it in 30 seconds</h2>
             <ol className="try">
@@ -303,7 +429,15 @@ export default function App({ client }: { client: KinMergeClient }) {
 
         {loaded && (
           <div className="review">
-            <Queue queue={queue} selectedId={selectedId} fresh={fresh} onSelect={setSelectedId} />
+            <Queue
+              queue={queue}
+              total={stats?.candidates.open ?? queue.length}
+              selectedId={selectedId}
+              fresh={fresh}
+              busy={deciding}
+              onSelect={setSelectedId}
+              onShowMore={() => void showMore()}
+            />
             <div className="review-main" ref={mainRef}>
               {truth && guideOpen && (
                 <GuideBanner
@@ -317,7 +451,9 @@ export default function App({ client }: { client: KinMergeClient }) {
                 <NoticeView
                   notice={notice}
                   suggestRichard={!!truth && !acceptedIds.has(DEMO.richard) && queue.some((c) => c.id === DEMO.richard)}
+                  busy={deciding}
                   onSelect={setSelectedId}
+                  onUndo={(id, label) => void undoAccept(id, label)}
                   onClose={() => setNotice(null)}
                 />
               )}
@@ -337,6 +473,11 @@ export default function App({ client }: { client: KinMergeClient }) {
         {loaded && (
           <div className="side">
             <FlagsPanel flags={flags} />
+            <AcceptedPanel
+              accepted={accepted}
+              busy={deciding}
+              onUndo={(c) => void undoAccept(c.id, pairLabel(c))}
+            />
             {truth && <ResultsPanel result={evalResult} gain={gain} />}
             <ExportPanel client={client} />
           </div>
@@ -427,12 +568,16 @@ function GuideBanner({
 function NoticeView({
   notice,
   suggestRichard,
+  busy,
   onSelect,
+  onUndo,
   onClose,
 }: {
   notice: Notice;
   suggestRichard: boolean;
+  busy: boolean;
   onSelect: (id: string) => void;
+  onUndo: (id: string, label: string) => void;
   onClose: () => void;
 }) {
   return (
@@ -490,6 +635,19 @@ function NoticeView({
             {notice.result.flags.length > 0 && (
               <p>This merge raised {plural(notice.result.flags.length, "flag")} for review, listed in the Flags panel.</p>
             )}
+            {(notice.result.warnings?.length ?? 0) > 0 && (
+              <div className="accept-warnings">
+                <p>
+                  <strong>Merged against the evidence.</strong> The two records contradict each other; undo the merge
+                  if this was not meant:
+                </p>
+                <ul>
+                  {notice.result.warnings!.map((w) => (
+                    <li key={w}>{w.replace(/^Merged although the records contradict each other: /, "")}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </>
         )}
         {notice.kind === "refused" && (
@@ -500,6 +658,24 @@ function NoticeView({
         {notice.kind === "rejected" && (
           <p>
             Marked <strong>{notice.label}</strong> as not the same person.
+          </p>
+        )}
+        {notice.kind === "undone" && (
+          <p>
+            Undid the merge of <strong>{notice.label}</strong>. The pair is back in the queue, and the pairs the merge
+            had set aside are open again.
+          </p>
+        )}
+        {notice.kind === "undoFailed" && (
+          <p>
+            Could not undo the merge of <strong>{notice.label}</strong>: {notice.error}
+          </p>
+        )}
+        {notice.kind === "accepted" && (
+          <p>
+            <button type="button" className="small" onClick={() => onUndo(notice.id, notice.label)} disabled={busy}>
+              Undo <kbd>U</kbd>
+            </button>
           </p>
         )}
       </div>

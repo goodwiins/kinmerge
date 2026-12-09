@@ -140,7 +140,7 @@ function resultsMarkdown(results: SeedResult[], here: string): string {
 KinMerge merges two family trees. This table compares two ways of merging the same
 pairs of synthetic trees:
 
-- **Name only (attribute)**: name seeding (equal Soundex of surname and given name,
+- **Name only (attribute)**: name seeding (equal variant-aware Soundex of surname and first given name,
   birth years within 2 or unknown), then accept every candidate whose total score is at
   least ${SCORE.suggest}. No graph propagation.
 - **Graph-assisted (KinMerge)**: the same name seeding, then repeatedly accept the best
