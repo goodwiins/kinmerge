@@ -1,0 +1,3168 @@
+0 HEAD
+1 SOUR KINMERGE
+2 NAME KinMerge
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 NOTE KinMerge synthetic demo, seed 1, tree B. Fictional people only.
+0 @I1001@ INDI
+1 NAME Ann /Backer/
+2 GIVN Ann
+2 SURN Backer
+1 SEX F
+1 BIRT
+2 DATE 1925
+2 PLAC Dundee, Angus, Scotland
+1 DEAT
+2 PLAC Dundee, Angus, Scotland
+1 FAMC @F1061@
+1 FAMS @F1064@
+0 @I1002@ INDI
+1 NAME Mary /Cooper/
+2 GIVN Mary
+2 SURN Cooper
+1 SEX F
+1 DEAT
+2 DATE 1986
+2 PLAC Galway, Ireland
+1 FAMC @F1011@
+0 @I1003@ INDI
+1 NAME Charles /Kelly/
+2 GIVN Charles
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1822
+1 DEAT
+2 DATE 1878
+2 PLAC Perth, Perthshire, Scotland
+1 FAMC @F1025@
+1 FAMS @F1029@
+0 @I1004@ INDI
+1 NAME Alice /Kelly/
+2 GIVN Alice
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1887
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1015@
+0 @I1005@ INDI
+1 NAME Alice /Brown/
+2 GIVN Alice
+2 SURN Brown
+1 SEX F
+1 BIRT
+2 PLAC Bristol, Gloucestershire, England
+1 DEAT
+2 PLAC Galway, Ireland
+1 FAMC @F1019@
+1 FAMS @F1052@
+0 @I1006@ INDI
+1 NAME Jane /Gray/
+2 GIVN Jane
+2 SURN Gray
+1 SEX F
+1 DEAT
+2 DATE 1914
+2 PLAC York, Yorkshire, England
+1 FAMS @F1019@
+0 @I1007@ INDI
+1 NAME Henry /Taylor/
+2 GIVN Henry
+2 SURN Taylor
+1 SEX M
+1 BIRT
+2 DATE 1913
+1 DEAT
+2 DATE 1961
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1022@
+1 FAMS @F1057@
+0 @I1008@ INDI
+1 NAME Tommy /Stewart/
+2 GIVN Tommy
+2 SURN Stewart
+1 SEX M
+1 BIRT
+2 DATE 1917
+2 PLAC Albany, New York, USA
+1 DEAT
+2 DATE 2001
+2 PLAC Salem, Massachusetts, USA
+1 FAMS @F1023@
+0 @I1009@ INDI
+1 NAME Emma /Kelly/
+2 GIVN Emma
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 PLAC Albany, New York, USA
+1 DEAT
+2 DATE 1990
+2 PLAC York, Yorkshire, England
+1 FAMS @F1002@
+0 @I1010@ INDI
+1 NAME Walter /Dawson/
+2 GIVN Walter
+2 SURN Dawson
+1 SEX M
+1 BIRT
+2 DATE 1882
+1 DEAT
+2 DATE 1959
+2 PLAC York, Yorkshire, England
+1 FAMC @F1063@
+1 FAMS @F1045@
+0 @I1011@ INDI
+1 NAME Harriet /Miller/
+2 GIVN Harriet
+2 SURN Miller
+1 SEX F
+1 BIRT
+2 DATE 1909
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1962
+2 PLAC Boston, Massachusetts, USA
+1 FAMS @F1017@
+0 @I1012@ INDI
+1 NAME Charles /Cohen/
+2 GIVN Charles
+2 SURN Cohen
+1 SEX M
+1 BIRT
+2 DATE 1795
+1 DEAT
+2 DATE 1863
+1 FAMS @F1048@
+0 @I1013@ INDI
+1 NAME Clara /Cooper/
+2 GIVN Clara
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1934
+1 DEAT
+2 DATE 1993
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1026@
+0 @I1014@ INDI
+1 NAME Richard /Baker/
+2 GIVN Richard
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1857
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1913
+1 FAMC @F1039@
+1 FAMS @F1006@
+0 @I1015@ INDI
+1 NAME Edward /Taylor/
+2 GIVN Edward
+2 SURN Taylor
+1 SEX M
+1 BIRT
+2 DATE 1916
+2 PLAC Hartford, Connecticut, USA
+1 DEAT
+2 DATE 1986
+2 PLAC Hartford, Connecticut, USA
+1 FAMC @F1022@
+0 @I1016@ INDI
+1 NAME Samuel /Cooper/
+2 GIVN Samuel
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1850
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1920
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1046@
+1 FAMS @F1021@
+0 @I1017@ INDI
+1 NAME William /Baker/
+2 GIVN William
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1850
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1899
+1 FAMC @F1003@
+1 FAMS @F1042@
+0 @I1018@ INDI
+1 NAME William /Kelly/
+2 GIVN William
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1856
+1 DEAT
+2 DATE 1937
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1029@
+0 @I1019@ INDI
+1 NAME Alice /Cooper/
+2 GIVN Alice
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 PLAC Perth, Perthshire, Scotland
+1 DEAT
+2 DATE 2013
+2 PLAC Perth, Perthshire, Scotland
+1 FAMC @F1018@
+0 @I1020@ INDI
+1 NAME James /Kelly/
+2 GIVN James
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1936
+2 PLAC Bristol, Gloucestershire, England
+1 DEAT
+2 DATE 1991
+2 PLAC Bristol, Gloucestershire, England
+1 FAMC @F1009@
+0 @I1021@ INDI
+1 NAME Catherine /Cooper/
+2 GIVN Catherine
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1844
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1047@
+1 FAMS @F1050@
+0 @I1022@ INDI
+1 NAME Margaret /Baker/
+2 GIVN Margaret
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1890
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 DATE 1952
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1060@
+1 FAMS @F1004@
+0 @I1023@ INDI
+1 NAME James /Baker/
+2 GIVN James
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1891
+2 PLAC Hartford, Connecticut, USA
+1 DEAT
+2 DATE 1939
+2 PLAC Galway, Ireland
+1 FAMC @F1058@
+0 @I1024@ INDI
+1 NAME George /Baker/
+2 GIVN George
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1894
+2 PLAC Hartford, Connecticut, USA
+1 DEAT
+2 DATE 1965
+2 PLAC Hartford, Connecticut, USA
+1 FAMC @F1058@
+1 FAMS @F1036@
+0 @I1025@ INDI
+1 NAME Susan /Kelly/
+2 GIVN Susan
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 PLAC Perth, Perthshire, Scotland
+1 DEAT
+2 DATE 1948
+2 PLAC Perth, Perthshire, Scotland
+1 FAMC @F1053@
+1 FAMS @F1018@
+0 @I1026@ INDI
+1 NAME Geo /Baker/
+2 GIVN Geo
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1886
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1968
+1 FAMC @F1041@
+0 @I1027@ INDI
+1 NAME Margaret /Kelly/
+2 GIVN Margaret
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1883
+1 DEAT
+2 PLAC Lancaster, Lancashire, England
+1 FAMC @F1012@
+1 FAMS @F1066@
+0 @I1028@ INDI
+1 NAME Daniel /Brown/
+2 GIVN Daniel
+2 SURN Brown
+1 SEX M
+1 BIRT
+2 DATE 1858
+2 PLAC Lancaster, Lancashire, England
+1 DEAT
+2 DATE 1923
+2 PLAC Salem, Massachusetts, USA
+1 FAMS @F1052@
+0 @I1029@ INDI
+1 NAME Susan /Kelly/
+2 GIVN Susan
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1920
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 DATE 1920
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1035@
+0 @I1030@ INDI
+1 NAME Richard /Baker/
+2 GIVN Richard
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1922
+1 DEAT
+2 DATE 1988
+1 FAMC @F1032@
+0 @I1031@ INDI
+1 NAME Harriet /Cooper/
+2 GIVN Harriet
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1876
+2 PLAC Lancaster, Lancashire, England
+1 DEAT
+2 DATE 1923
+1 FAMS @F1011@
+0 @I1032@ INDI
+1 NAME Jane /Dawson/
+2 GIVN Jane
+2 SURN Dawson
+1 SEX F
+1 BIRT
+2 DATE 1908
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1971
+2 PLAC Galway, Ireland
+1 FAMC @F1045@
+0 @I1033@ INDI
+1 NAME Benjamin /Baker/
+2 GIVN Benjamin
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1877
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1927
+1 FAMC @F1042@
+1 FAMS @F1028@
+0 @I1034@ INDI
+1 NAME Elizabeth /Kelly/
+2 GIVN Elizabeth
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1815
+1 DEAT
+2 DATE 1893
+1 FAMC @F1025@
+1 FAMS @F1008@
+0 @I1035@ INDI
+1 NAME Catherine /Kelly/
+2 GIVN Catherine
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1905
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1990
+2 PLAC Bath, Somerset, England
+1 FAMC @F1014@
+1 FAMS @F1013@
+0 @I1036@ INDI
+1 NAME Frances /Baker/
+2 GIVN Frances
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1921
+1 DEAT
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1022@
+0 @I1037@ INDI
+1 NAME Elizabeth /Phillips/
+2 GIVN Elizabeth
+2 SURN Phillips
+1 SEX F
+1 BIRT
+2 DATE 1877
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1955
+1 FAMS @F1034@
+0 @I1038@ INDI
+1 NAME Fanny /Kelly/
+2 GIVN Fanny
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 PLAC Halifax, Yorkshire, England
+1 DEAT
+2 PLAC Halifax, Yorkshire, England
+1 FAMC @F1056@
+0 @I1039@ INDI
+1 NAME Chas /Kelly/
+2 GIVN Chas
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1888
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1954
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1015@
+0 @I1040@ INDI
+1 NAME Daniel /Cooper/
+2 GIVN Daniel
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1934
+2 PLAC Galway, Ireland
+1 DEAT
+2 PLAC Galway, Ireland
+1 FAMC @F1024@
+0 @I1041@ INDI
+1 NAME Ann /Cooper/
+2 GIVN Ann
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1879
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 PLAC Leeds, Yorkshire, England
+1 FAMS @F1035@
+0 @I1042@ INDI
+1 NAME Albert /Backer/
+2 GIVN Albert
+2 SURN Backer
+1 SEX M
+1 BIRT
+2 DATE 1882
+1 DEAT
+2 DATE 1944
+2 PLAC Bath, Somerset, England
+1 FAMC @F1038@
+1 FAMS @F1014@
+0 @I1043@ INDI
+1 NAME Eleanor /Baker/
+2 GIVN Eleanor
+2 SURN Baker
+1 SEX F
+1 DEAT
+2 DATE 1959
+1 FAMC @F1062@
+0 @I1044@ INDI
+1 NAME Emma /Backer/
+2 GIVN Emma
+2 SURN Backer
+1 SEX F
+1 BIRT
+2 DATE 1852
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1902
+2 PLAC Bath, Somerset, England
+1 FAMC @F1027@
+1 FAMS @F1056@
+0 @I1045@ INDI
+1 NAME Clara /Baker/
+2 GIVN Clara
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1899
+1 DEAT
+2 PLAC Albany, New York, USA
+1 FAMC @F1058@
+0 @I1046@ INDI
+1 NAME Benjamin /Cooper/
+2 GIVN Benjamin
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1927
+1 DEAT
+2 DATE 2004
+1 FAMC @F1055@
+0 @I1047@ INDI
+1 NAME Henry /Cooper/
+2 GIVN Henry
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1816
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1891
+2 PLAC Galway, Ireland
+1 FAMC @F1033@
+1 FAMS @F1046@
+0 @I1048@ INDI
+1 NAME Henry /Taylor/
+2 GIVN Henry
+2 SURN Taylor
+1 SEX M
+1 BIRT
+2 DATE 1912
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1984
+2 PLAC Norwich, Norfolk, England
+1 FAMC @F1010@
+0 @I1049@ INDI
+1 NAME Benjamin /Cooper/
+2 GIVN Benjamin
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1939
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 2018
+2 PLAC Lancaster, Lancashire, England
+1 FAMC @F1024@
+0 @I1050@ INDI
+1 NAME Alice /Baker/
+2 GIVN Alice
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1851
+2 PLAC Albany, New York, USA
+1 DEAT
+2 DATE 1856
+2 PLAC Albany, New York, USA
+1 FAMC @F1003@
+0 @I1051@ INDI
+1 NAME Elizabeth /Dawson/
+2 GIVN Elizabeth
+2 SURN Dawson
+1 SEX F
+1 BIRT
+2 DATE 1907
+1 DEAT
+2 DATE 1907
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1045@
+0 @I1052@ INDI
+1 NAME Henry /Taylor/
+2 GIVN Henry
+2 SURN Taylor
+1 SEX M
+1 BIRT
+2 DATE 1894
+2 PLAC Dundee, Angus, Scotland
+1 DEAT
+2 PLAC Dundee, Angus, Scotland
+1 FAMC @F1060@
+1 FAMS @F1061@
+0 @I1053@ INDI
+1 NAME Harriet /Baker/
+2 GIVN Harriet
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1922
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1927
+2 PLAC Perth, Perthshire, Scotland
+1 FAMC @F1032@
+0 @I1054@ INDI
+1 NAME Richard /Kelly/
+2 GIVN Richard
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1943
+2 PLAC Bristol, Gloucestershire, England
+1 DEAT
+2 DATE 2003
+2 PLAC Bristol, Gloucestershire, England
+1 FAMC @F1009@
+0 @I1055@ INDI
+1 NAME Arthur /Kelly/
+2 GIVN Arthur
+2 SURN Kelly
+1 SEX M
+1 DEAT
+2 DATE 1950
+1 FAMC @F1015@
+0 @I1056@ INDI
+1 NAME Benjamin /Brown/
+2 GIVN Benjamin
+2 SURN Brown
+1 SEX M
+1 BIRT
+2 DATE 1891
+2 PLAC Bristol, Gloucestershire, England
+1 DEAT
+2 DATE 1978
+1 FAMC @F1052@
+0 @I1057@ INDI
+1 NAME Albert /Cooper/
+2 GIVN Albert
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1974
+2 PLAC Norwich, Norfolk, England
+1 FAMC @F1030@
+1 FAMS @F1026@
+0 @I1058@ INDI
+1 NAME Emma /Kelly/
+2 GIVN Emma
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1876
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1934
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1012@
+0 @I1059@ INDI
+1 NAME Florence /Stewart/
+2 GIVN Florence
+2 SURN Stewart
+1 SEX F
+1 BIRT
+2 DATE 1941
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 2003
+2 PLAC Dundee, Angus, Scotland
+1 FAMC @F1023@
+0 @I1060@ INDI
+1 NAME Mary /Morgan/
+2 GIVN Mary
+2 SURN Morgan
+1 SEX F
+1 BIRT
+2 PLAC Hartford, Connecticut, USA
+1 DEAT
+2 DATE 1919
+2 PLAC Halifax, Yorkshire, England
+1 FAMS @F1058@
+0 @I1061@ INDI
+1 NAME Henry /Taylor/
+2 GIVN Henry
+2 SURN Taylor
+1 SEX M
+1 BIRT
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 DATE 1931
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1016@
+1 FAMS @F1060@
+0 @I1062@ INDI
+1 NAME Richard /Backer/
+2 GIVN Richard
+2 SURN Backer
+1 SEX M
+1 BIRT
+2 DATE 1888
+1 DEAT
+2 DATE 1936
+2 PLAC Halifax, Yorkshire, England
+1 FAMC @F1006@
+0 @I1063@ INDI
+1 NAME Emma /Foster/
+2 GIVN Emma
+2 SURN Foster
+1 SEX F
+1 BIRT
+2 DATE 1853
+2 PLAC York, Yorkshire, England
+1 DEAT
+2 DATE 1899
+2 PLAC Bath, Somerset, England
+1 FAMS @F1038@
+0 @I1064@ INDI
+1 NAME Martha /Backer/
+2 GIVN Martha
+2 SURN Backer
+1 SEX F
+1 BIRT
+2 DATE 1917
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 PLAC Bath, Somerset, England
+1 FAMC @F1032@
+0 @I1065@ INDI
+1 NAME Emma /Cooper/
+2 GIVN Emma
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1939
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1983
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1026@
+0 @I1066@ INDI
+1 NAME Robert /Baker/
+2 GIVN Robert
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1892
+1 DEAT
+2 DATE 1950
+2 PLAC Perth, Perthshire, Scotland
+1 FAMC @F1006@
+0 @I1067@ INDI
+1 NAME Frederick /Cooper/
+2 GIVN Frederick
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1938
+1 FAMC @F1024@
+0 @I1068@ INDI
+1 NAME Henry /Paker/
+2 GIVN Henry
+2 SURN Paker
+1 SEX M
+1 BIRT
+2 DATE 1920
+2 PLAC Hartford, Connecticut, USA
+1 DEAT
+2 DATE 1989
+1 FAMC @F1036@
+0 @I1069@ INDI
+1 NAME Samuel /Celly/
+2 GIVN Samuel
+2 SURN Celly
+1 SEX M
+1 BIRT
+2 DATE 1934
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 2008
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1043@
+0 @I1070@ INDI
+1 NAME Susan /Kelley/
+2 GIVN Susan
+2 SURN Kelley
+1 SEX F
+1 BIRT
+2 DATE 1885
+1 DEAT
+2 DATE 1966
+2 PLAC Dundee, Angus, Scotland
+1 FAMC @F1007@
+1 FAMS @F1054@
+0 @I1071@ INDI
+1 NAME Sarah /Kelly/
+2 GIVN Sarah
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1902
+1 DEAT
+2 DATE 1963
+2 PLAC Bristol, Gloucestershire, England
+1 FAMC @F1052@
+1 FAMS @F1009@
+0 @I1072@ INDI
+1 NAME Florence /Cooper/
+2 GIVN Florence
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1886
+1 DEAT
+2 DATE 1937
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1021@
+1 FAMS @F1061@
+0 @I1073@ INDI
+1 NAME Arthur /Baker/
+2 GIVN Arthur
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 PLAC Dundee, Angus, Scotland
+1 DEAT
+2 DATE 1932
+1 FAMC @F1042@
+1 FAMS @F1062@
+0 @I1074@ INDI
+1 NAME Thomas /Kelly/
+2 GIVN Thomas
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1881
+1 DEAT
+2 DATE 1967
+2 PLAC Norwich, Norfolk, England
+1 FAMC @F1007@
+1 FAMS @F1037@
+0 @I1075@ INDI
+1 NAME George /Baker/
+2 GIVN George
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1894
+2 PLAC Perth, Perthshire, Scotland
+1 DEAT
+2 DATE 1939
+2 PLAC Perth, Perthshire, Scotland
+1 FAMC @F1006@
+1 FAMS @F1004@
+0 @I1076@ INDI
+1 NAME Albert /Kelly/
+2 GIVN Albert
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1820
+2 PLAC Halifax, Yorkshire, England
+1 DEAT
+2 DATE 1863
+1 FAMC @F1025@
+1 FAMS @F1031@
+0 @I1077@ INDI
+1 NAME Beth /Cooper/
+2 GIVN Beth
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1930
+2 PLAC Cork, Ireland
+1 DEAT
+2 DATE 1988
+1 FAMC @F1055@
+0 @I1078@ INDI
+1 NAME Harriet /Baker/
+2 GIVN Harriet
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1849
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1853
+1 FAMC @F1027@
+0 @I1079@ INDI
+1 NAME Sarah /Backer/
+2 GIVN Sarah
+2 SURN Backer
+1 SEX F
+1 BIRT
+2 DATE 1792
+2 PLAC Cork, Ireland
+1 DEAT
+2 DATE 1846
+2 PLAC Leeds, Yorkshire, England
+1 FAMS @F1020@
+0 @I1080@ INDI
+1 NAME Katherine /Thompson/
+2 GIVN Katherine
+2 SURN Thompson
+1 SEX F
+1 BIRT
+2 DATE 1870
+1 DEAT
+2 DATE 1936
+2 PLAC York, Yorkshire, England
+1 FAMS @F1053@
+0 @I1081@ INDI
+1 NAME Henry /Cooper/
+2 GIVN Henry
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1926
+1 DEAT
+2 DATE 1972
+2 PLAC Albany, New York, USA
+1 FAMC @F1018@
+0 @I1082@ INDI
+1 NAME Jane /Cooper/
+2 GIVN Jane
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1926
+1 DEAT
+2 PLAC Cork, Ireland
+1 FAMC @F1055@
+0 @I1083@ INDI
+1 NAME Chuck /Kelly/
+2 GIVN Chuck
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1854
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1894
+1 FAMC @F1047@
+1 FAMS @F1056@
+0 @I1084@ INDI
+1 NAME Fanny /Baker/
+2 GIVN Fanny
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1989
+2 PLAC Albany, New York, USA
+1 FAMC @F1066@
+1 FAMS @F1059@
+0 @I1085@ INDI
+1 NAME Robert /Couper/
+2 GIVN Robert
+2 SURN Couper
+1 SEX M
+1 BIRT
+2 DATE 1932
+2 PLAC Perth, Perthshire, Scotland
+1 DEAT
+2 DATE 2016
+2 PLAC Perth, Perthshire, Scotland
+1 FAMC @F1018@
+0 @I1086@ INDI
+1 NAME Catherine /Kelly/
+2 GIVN Catherine
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1917
+2 PLAC Norwich, Norfolk, England
+1 DEAT
+2 PLAC Norwich, Norfolk, England
+1 FAMC @F1035@
+0 @I1087@ INDI
+1 NAME Daniel /Cooper/
+2 GIVN Daniel
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 PLAC Cork, Ireland
+1 DEAT
+2 DATE 2000
+2 PLAC Norwich, Norfolk, England
+1 FAMC @F1055@
+0 @I1088@ INDI
+1 NAME Frances /Kelly/
+2 GIVN Frances
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 DATE 1987
+1 FAMC @F1035@
+1 FAMS @F1057@
+0 @I1089@ INDI
+1 NAME Annie /Ward/
+2 GIVN Annie
+2 SURN Ward
+1 SEX F
+1 BIRT
+2 DATE 1825
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1870
+1 FAMS @F1039@
+0 @I1090@ INDI
+1 NAME Florence /Cooper/
+2 GIVN Florence
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1941
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1996
+2 PLAC Galway, Ireland
+1 FAMC @F1024@
+0 @I1091@ INDI
+1 NAME Sarah /Dawson/
+2 GIVN Sarah
+2 SURN Dawson
+1 SEX F
+1 BIRT
+2 DATE 1885
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1930
+1 FAMC @F1021@
+1 FAMS @F1045@
+0 @I1092@ INDI
+1 NAME Elizabeth /Baker/
+2 GIVN Elizabeth
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1883
+1 DEAT
+2 DATE 1954
+2 PLAC Bath, Somerset, England
+1 FAMC @F1041@
+1 FAMS @F1032@
+0 @I1093@ INDI
+1 NAME Robert /Daylor/
+2 GIVN Robert
+2 SURN Daylor
+1 SEX M
+1 BIRT
+2 DATE 1889
+1 DEAT
+2 DATE 1959
+2 PLAC Galway, Ireland
+1 FAMC @F1060@
+1 FAMS @F1010@
+0 @I1094@ INDI
+1 NAME Walter /Baker/
+2 GIVN Walter
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1885
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1954
+2 PLAC York, Yorkshire, England
+1 FAMC @F1038@
+1 FAMS @F1066@
+0 @I1095@ INDI
+1 NAME Harriet /Cooper/
+2 GIVN Harriet
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1930
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1993
+1 FAMC @F1024@
+0 @I1096@ INDI
+1 NAME Charles /Kelly/
+2 GIVN Charles
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1914
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1995
+2 PLAC Galway, Ireland
+1 FAMC @F1034@
+0 @I1097@ INDI
+1 NAME Margaret /Barker/
+2 GIVN Margaret
+2 SURN Barker
+1 SEX F
+1 BIRT
+2 DATE 1908
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1967
+1 FAMS @F1026@
+0 @I1098@ INDI
+1 NAME Susan /Dauson/
+2 GIVN Susan
+2 SURN Dauson
+1 SEX F
+1 BIRT
+2 DATE 1908
+2 PLAC Dundee, Angus, Scotland
+1 DEAT
+2 DATE 1956
+1 FAMS @F1044@
+0 @I1099@ INDI
+1 NAME John /Brown/
+2 GIVN John
+2 SURN Brown
+1 SEX M
+1 BIRT
+2 DATE 1896
+2 PLAC Bristol, Gloucestershire, England
+1 DEAT
+2 DATE 1948
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1052@
+0 @I1100@ INDI
+1 NAME Charles /Kelley/
+2 GIVN Charles
+2 SURN Kelley
+1 SEX M
+1 BIRT
+2 DATE 1847
+2 PLAC Norwich, Norfolk, England
+1 DEAT
+2 DATE 1931
+1 FAMC @F1031@
+1 FAMS @F1007@
+0 @I1101@ INDI
+1 NAME Henry /Kelly/
+2 GIVN Henry
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1910
+1 DEAT
+2 DATE 1997
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1065@
+0 @I1102@ INDI
+1 NAME Charles /Cooper/
+2 GIVN Charles
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 2014
+2 PLAC Lancaster, Lancashire, England
+1 FAMC @F1026@
+0 @I1103@ INDI
+1 NAME Florence /Kelly/
+2 GIVN Florence
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1789
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1836
+1 FAMS @F1025@
+0 @I1104@ INDI
+1 NAME Harriet /Kelly/
+2 GIVN Harriet
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1905
+2 PLAC Chester, Cheshire, England
+1 DEAT
+2 DATE 1907
+2 PLAC Chester, Cheshire, England
+1 FAMC @F1037@
+0 @I1105@ INDI
+1 NAME Robert /Baker/
+2 GIVN Robert
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1873
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1020@
+1 FAMS @F1039@
+0 @I1106@ INDI
+1 NAME Edith /Kelly/
+2 GIVN Edith
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 PLAC Perth, Perthshire, Scotland
+1 DEAT
+2 DATE 1978
+1 FAMC @F1043@
+0 @I1107@ INDI
+1 NAME Joseph /Taylor/
+2 GIVN Joseph
+2 SURN Taylor
+1 SEX M
+1 BIRT
+2 DATE 1886
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 DATE 1949
+2 PLAC Bristol, Gloucestershire, England
+1 FAMC @F1060@
+1 FAMS @F1022@
+0 @I1108@ INDI
+1 NAME Betsy /Kelly/
+2 GIVN Betsy
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1904
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1950
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1030@
+1 FAMS @F1043@
+0 @I1109@ INDI
+1 NAME Eleanor /Baker/
+2 GIVN Eleanor
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1848
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1932
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1047@
+1 FAMS @F1001@
+0 @I1110@ INDI
+1 NAME Clara /Kelly/
+2 GIVN Clara
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1938
+2 PLAC Bristol, Gloucestershire, England
+1 DEAT
+2 DATE 2023
+2 PLAC Bristol, Gloucestershire, England
+1 FAMC @F1009@
+0 @I1111@ INDI
+1 NAME Susan /Stewart/
+2 GIVN Susan
+2 SURN Stewart
+1 SEX F
+1 BIRT
+2 DATE 1945
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1023@
+0 @I1112@ INDI
+1 NAME Henry /Dauson/
+2 GIVN Henry
+2 SURN Dauson
+1 SEX M
+1 BIRT
+2 DATE 1907
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1964
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1045@
+1 FAMS @F1044@
+0 @I1113@ INDI
+1 NAME Arthur /Celly/
+2 GIVN Arthur
+2 SURN Celly
+1 SEX M
+1 BIRT
+2 DATE 1915
+1 FAMC @F1054@
+1 FAMS @F1059@
+0 @I1114@ INDI
+1 NAME Robert /Baker/
+2 GIVN Robert
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1856
+1 DEAT
+2 DATE 1896
+1 FAMC @F1027@
+1 FAMS @F1038@
+0 @I1115@ INDI
+1 NAME Florence /Baker/
+2 GIVN Florence
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1852
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1940
+2 PLAC Chester, Cheshire, England
+1 FAMC @F1008@
+1 FAMS @F1041@
+0 @I1116@ INDI
+1 NAME Louisa /Stewart/
+2 GIVN Louisa
+2 SURN Stewart
+1 SEX F
+1 BIRT
+2 DATE 1941
+2 PLAC Halifax, Yorkshire, England
+1 DEAT
+2 DATE 1998
+2 PLAC Halifax, Yorkshire, England
+1 FAMC @F1023@
+0 @I1117@ INDI
+1 NAME Bob /Baker/
+2 GIVN Bob
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1947
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1998
+2 PLAC Bath, Somerset, England
+1 FAMC @F1064@
+0 @I1118@ INDI
+1 NAME Emma /Kelly/
+2 GIVN Emma
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1882
+1 DEAT
+2 DATE 1923
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1015@
+1 FAMS @F1065@
+0 @I1119@ INDI
+1 NAME Joseph /Kelly/
+2 GIVN Joseph
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1881
+1 DEAT
+2 DATE 1922
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1012@
+1 FAMS @F1065@
+0 @I1120@ INDI
+1 NAME Thomas /Baker/
+2 GIVN Thomas
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1827
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1882
+1 FAMC @F1020@
+1 FAMS @F1027@
+0 @I1121@ INDI
+1 NAME Jane /Baker/
+2 GIVN Jane
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1896
+2 PLAC Lancaster, Lancashire, England
+1 FAMC @F1058@
+1 FAMS @F1049@
+0 @I1122@ INDI
+1 NAME Arthur /Kooper/
+2 GIVN Arthur
+2 SURN Kooper
+1 SEX M
+1 BIRT
+2 DATE 1881
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1924
+1 FAMC @F1021@
+1 FAMS @F1011@
+0 @I1123@ INDI
+1 NAME Albert /Kelly/
+2 GIVN Albert
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1964
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1065@
+1 FAMS @F1043@
+0 @I1124@ INDI
+1 NAME Will /Cooper/
+2 GIVN Will
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1937
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1026@
+0 @I1125@ INDI
+1 NAME Edith /Cooper/
+2 GIVN Edith
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1899
+2 PLAC Cork, Ireland
+1 DEAT
+2 PLAC Bristol, Gloucestershire, England
+1 FAMS @F1055@
+0 @I1126@ INDI
+1 NAME Harriet /Cohen/
+2 GIVN Harriet
+2 SURN Cohen
+1 SEX F
+1 BIRT
+2 DATE 1799
+1 FAMS @F1048@
+0 @I1127@ INDI
+1 NAME Robert /Baker/
+2 GIVN Robert
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1889
+2 PLAC Hartford, Connecticut, USA
+1 DEAT
+2 DATE 1948
+2 PLAC York, Yorkshire, England
+1 FAMC @F1058@
+1 FAMS @F1032@
+0 @I1128@ INDI
+1 NAME Catherine /Taylor/
+2 GIVN Catherine
+2 SURN Taylor
+1 SEX F
+1 BIRT
+2 DATE 1789
+2 PLAC Lancaster, Lancashire, England
+1 DEAT
+2 DATE 1860
+2 PLAC Galway, Ireland
+1 FAMS @F1033@
+0 @I1129@ INDI
+1 NAME Florence /Baker/
+2 GIVN Florence
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1820
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1892
+2 PLAC Halifax, Yorkshire, England
+1 FAMC @F1020@
+1 FAMS @F1046@
+0 @I1130@ INDI
+1 NAME Eleanor /Baker/
+2 GIVN Eleanor
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1883
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1944
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1001@
+1 FAMS @F1062@
+0 @I1131@ INDI
+1 NAME Patsy /Baker/
+2 GIVN Patsy
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1848
+1 DEAT
+2 DATE 1931
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1003@
+1 FAMS @F1005@
+0 @I1132@ INDI
+1 NAME Harriet /Kelly/
+2 GIVN Harriet
+2 SURN Kelly
+1 SEX F
+1 DEAT
+2 DATE 1953
+2 PLAC Bath, Somerset, England
+1 FAMC @F1005@
+0 @I1133@ INDI
+1 NAME Danl /Cooper/
+2 GIVN Danl
+2 SURN Cooper
+1 SEX M
+1 FAMC @F1018@
+0 @I1134@ INDI
+1 NAME Will /Gray/
+2 GIVN Will
+2 SURN Gray
+1 SEX M
+1 BIRT
+2 DATE 1831
+2 PLAC Cork, Ireland
+1 DEAT
+2 DATE 1917
+2 PLAC Cork, Ireland
+1 FAMS @F1019@
+0 @I1135@ INDI
+1 NAME Albert /Kelly/
+2 GIVN Albert
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1880
+2 PLAC Norwich, Norfolk, England
+1 DEAT
+2 PLAC Norwich, Norfolk, England
+1 FAMC @F1007@
+0 @I1136@ INDI
+1 NAME Geo /Baker/
+2 GIVN Geo
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1822
+1 DEAT
+2 DATE 1877
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1020@
+1 FAMS @F1003@
+0 @I1137@ INDI
+1 NAME Frances /Baker/
+2 GIVN Frances
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1870
+2 PLAC Bath, Somerset, England
+1 FAMC @F1048@
+1 FAMS @F1027@
+0 @I1138@ INDI
+1 NAME Ann /Kelly/
+2 GIVN Ann
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1850
+2 PLAC Dundee, Angus, Scotland
+1 DEAT
+2 DATE 1905
+2 PLAC Leeds, Yorkshire, England
+1 FAMS @F1015@
+0 @I1139@ INDI
+1 NAME Emma /Stewart/
+2 GIVN Emma
+2 SURN Stewart
+1 SEX F
+1 BIRT
+2 DATE 1943
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 2013
+1 FAMC @F1023@
+0 @I1140@ INDI
+1 NAME Susan /Taylor/
+2 GIVN Susan
+2 SURN Taylor
+1 SEX F
+1 BIRT
+2 DATE 1929
+2 PLAC Dundee, Angus, Scotland
+1 DEAT
+2 DATE 1997
+2 PLAC Cork, Ireland
+1 FAMC @F1061@
+0 @I1141@ INDI
+1 NAME Sam /Cooper/
+2 GIVN Sam
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1911
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1011@
+1 FAMS @F1017@
+0 @I1142@ INDI
+1 NAME Ann /Taylor/
+2 GIVN Ann
+2 SURN Taylor
+1 SEX F
+1 BIRT
+2 DATE 1944
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 DATE 2010
+2 PLAC Cork, Ireland
+1 FAMC @F1057@
+0 @I1143@ INDI
+1 NAME Florence /Kelly/
+2 GIVN Florence
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1813
+1 DEAT
+2 PLAC Boston, Massachusetts, USA
+1 FAMS @F1047@
+0 @I1144@ INDI
+1 NAME Alice /Cooper/
+2 GIVN Alice
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1875
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 DATE 1936
+1 FAMS @F1030@
+0 @I1145@ INDI
+1 NAME Jane /Dawson/
+2 GIVN Jane
+2 SURN Dawson
+1 SEX F
+1 BIRT
+2 DATE 1941
+1 DEAT
+2 DATE 2004
+2 PLAC Dundee, Angus, Scotland
+1 FAMC @F1044@
+0 @I1146@ INDI
+1 NAME Sarah /Carter/
+2 GIVN Sarah
+2 SURN Carter
+1 SEX F
+1 BIRT
+2 DATE 1848
+2 PLAC Halifax, Yorkshire, England
+1 DEAT
+2 DATE 1927
+2 PLAC Dundee, Angus, Scotland
+1 FAMS @F1012@
+0 @I1147@ INDI
+1 NAME Benjamin /Kelly/
+2 GIVN Benjamin
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1884
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1929
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1015@
+0 @I1148@ INDI
+1 NAME Charles /Hughes/
+2 GIVN Charles
+2 SURN Hughes
+1 SEX M
+1 BIRT
+2 DATE 1895
+2 PLAC Chester, Cheshire, England
+1 DEAT
+2 PLAC Chester, Cheshire, England
+1 FAMC @F1040@
+1 FAMS @F1049@
+0 @I1149@ INDI
+1 NAME Emma /Kelly/
+2 GIVN Emma
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1913
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1976
+2 PLAC Dundee, Angus, Scotland
+1 FAMC @F1034@
+0 @I1150@ INDI
+1 NAME Margaret /Cooper/
+2 GIVN Margaret
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1936
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1938
+2 PLAC Halifax, Yorkshire, England
+1 FAMC @F1024@
+0 @I1151@ INDI
+1 NAME Clara /Dawson/
+2 GIVN Clara
+2 SURN Dawson
+1 SEX F
+1 BIRT
+2 DATE 1910
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1915
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1045@
+0 @I1152@ INDI
+1 NAME Clara /Taylor/
+2 GIVN Clara
+2 SURN Taylor
+1 SEX F
+1 BIRT
+2 DATE 1930
+1 DEAT
+2 DATE 1986
+2 PLAC Dundee, Angus, Scotland
+1 FAMC @F1061@
+0 @I1153@ INDI
+1 NAME Alice /Dawson/
+2 GIVN Alice
+2 SURN Dawson
+1 SEX F
+1 BIRT
+2 PLAC Dundee, Angus, Scotland
+1 DEAT
+2 DATE 2016
+2 PLAC Dundee, Angus, Scotland
+1 FAMC @F1044@
+0 @I1154@ INDI
+1 NAME Martha /Kelly/
+2 GIVN Martha
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1846
+2 PLAC Norwich, Norfolk, England
+1 DEAT
+2 DATE 1848
+2 PLAC Norwich, Norfolk, England
+1 FAMC @F1031@
+0 @I1155@ INDI
+1 NAME Louisa /Parker/
+2 GIVN Louisa
+2 SURN Parker
+1 SEX F
+1 BIRT
+2 DATE 1815
+2 PLAC Norwich, Norfolk, England
+1 DEAT
+2 DATE 1855
+2 PLAC Halifax, Yorkshire, England
+1 FAMS @F1031@
+0 @I1156@ INDI
+1 NAME Walter /Brown/
+2 GIVN Walter
+2 SURN Brown
+1 SEX M
+1 BIRT
+2 DATE 1897
+2 PLAC Bristol, Gloucestershire, England
+1 DEAT
+2 DATE 1984
+2 PLAC Bristol, Gloucestershire, England
+1 FAMC @F1052@
+0 @I1157@ INDI
+1 NAME James /Kelly/
+2 GIVN James
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1881
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1012@
+1 FAMS @F1035@
+0 @I1158@ INDI
+1 NAME Harriet /Carter/
+2 GIVN Harriet
+2 SURN Carter
+1 SEX F
+1 BIRT
+2 DATE 1851
+2 PLAC Norwich, Norfolk, England
+1 DEAT
+2 DATE 1893
+2 PLAC Cork, Ireland
+1 FAMS @F1042@
+0 @I1159@ INDI
+1 NAME Harriet /Taylor/
+2 GIVN Harriet
+2 SURN Taylor
+1 SEX F
+1 BIRT
+2 DATE 1885
+2 PLAC Chester, Cheshire, England
+1 DEAT
+2 DATE 1933
+2 PLAC Halifax, Yorkshire, England
+1 FAMS @F1010@
+0 @I1160@ INDI
+1 NAME Catherine /Couper/
+2 GIVN Catherine
+2 SURN Couper
+1 SEX F
+1 BIRT
+2 DATE 1907
+1 DEAT
+2 DATE 1987
+1 FAMC @F1028@
+1 FAMS @F1024@
+0 @I1161@ INDI
+1 NAME Alice /Taylor/
+2 GIVN Alice
+2 SURN Taylor
+1 SEX F
+1 BIRT
+2 PLAC York, Yorkshire, England
+1 DEAT
+2 DATE 1910
+2 PLAC Bristol, Gloucestershire, England
+1 FAMS @F1060@
+0 @I1162@ INDI
+1 NAME James /Backer/
+2 GIVN James
+2 SURN Backer
+1 SEX M
+1 BIRT
+2 DATE 1890
+2 PLAC Perth, Perthshire, Scotland
+1 DEAT
+2 DATE 1892
+2 PLAC Perth, Perthshire, Scotland
+1 FAMC @F1006@
+0 @I1163@ INDI
+1 NAME Frederick /Cooper/
+2 GIVN Frederick
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1945
+1 DEAT
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1017@
+0 @I1164@ INDI
+1 NAME Mary /Baker/
+2 GIVN Mary
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1855
+1 DEAT
+2 DATE 1902
+1 FAMC @F1027@
+0 @I1165@ INDI
+1 NAME Henry /Tawson/
+2 GIVN Henry
+2 SURN Tawson
+1 SEX M
+1 BIRT
+2 DATE 1854
+2 PLAC Bristol, Gloucestershire, England
+1 DEAT
+2 DATE 1909
+2 PLAC Cork, Ireland
+1 FAMS @F1063@
+0 @I1166@ INDI
+1 NAME Louisa /Hewes/
+2 GIVN Louisa
+2 SURN Hewes
+1 SEX F
+1 BIRT
+2 DATE 1849
+1 DEAT
+2 DATE 1890
+2 PLAC Hartford, Connecticut, USA
+1 FAMS @F1007@
+0 @I1167@ INDI
+1 NAME Jane /Baker/
+2 GIVN Jane
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1880
+1 DEAT
+2 DATE 1963
+2 PLAC Bath, Somerset, England
+1 FAMC @F1042@
+1 FAMS @F1037@
+0 @I1168@ INDI
+1 NAME Albert /Kelley/
+2 GIVN Albert
+2 SURN Kelley
+1 SEX M
+1 BIRT
+2 DATE 1879
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1880
+2 PLAC Chester, Cheshire, England
+1 FAMC @F1005@
+0 @I1169@ INDI
+1 NAME Nan /Dawson/
+2 GIVN Nan
+2 SURN Dawson
+1 SEX F
+1 BIRT
+2 DATE 1944
+1 DEAT
+2 DATE 1948
+2 PLAC Hartford, Connecticut, USA
+1 FAMC @F1044@
+0 @I1170@ INDI
+1 NAME Robert /Taylor/
+2 GIVN Robert
+2 SURN Taylor
+1 SEX M
+1 BIRT
+2 DATE 1827
+1 DEAT
+2 DATE 1895
+2 PLAC Lancaster, Lancashire, England
+1 FAMS @F1016@
+0 @I1171@ INDI
+1 NAME Benjamin /Couper/
+2 GIVN Benjamin
+2 SURN Couper
+1 SEX M
+1 BIRT
+2 DATE 1877
+1 DEAT
+2 DATE 1926
+1 FAMC @F1021@
+1 FAMS @F1030@
+0 @I1172@ INDI
+1 NAME Samuel /Baker/
+2 GIVN Samuel
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1860
+1 DEAT
+2 DATE 1932
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1039@
+1 FAMS @F1058@
+0 @I1173@ INDI
+1 NAME Ned /Kelly/
+2 GIVN Ned
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1884
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1931
+2 PLAC Lancaster, Lancashire, England
+1 FAMC @F1007@
+1 FAMS @F1034@
+0 @I1174@ INDI
+1 NAME Emma /Kelly/
+2 GIVN Emma
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1819
+1 DEAT
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1025@
+0 @I1175@ INDI
+1 NAME George /Baker/
+2 GIVN George
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1923
+2 PLAC Perth, Perthshire, Scotland
+1 DEAT
+2 DATE 1965
+2 PLAC Perth, Perthshire, Scotland
+1 FAMC @F1004@
+0 @I1176@ INDI
+1 NAME Mary /Baker/
+2 GIVN Mary
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1855
+2 PLAC Perth, Perthshire, Scotland
+1 DEAT
+2 DATE 1895
+2 PLAC Boston, Massachusetts, USA
+1 FAMS @F1006@
+0 @I1177@ INDI
+1 NAME Walter /Kelly/
+2 GIVN Walter
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1947
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1015@
+1 FAMS @F1054@
+0 @I1178@ INDI
+1 NAME Daniel /Baker/
+2 GIVN Daniel
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1923
+1 FAMC @F1032@
+1 FAMS @F1064@
+0 @I1179@ INDI
+1 NAME Arthur /Cooper/
+2 GIVN Arthur
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1899
+1 DEAT
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1030@
+1 FAMS @F1018@
+0 @I1180@ INDI
+1 NAME Robert /Kelley/
+2 GIVN Robert
+2 SURN Kelley
+1 SEX M
+1 BIRT
+2 DATE 1850
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1931
+1 FAMC @F1031@
+1 FAMS @F1005@
+0 @I1181@ INDI
+1 NAME Benjamin /Kelly/
+2 GIVN Benjamin
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1941
+2 PLAC Lancaster, Lancashire, England
+1 DEAT
+2 PLAC Lancaster, Lancashire, England
+1 FAMC @F1009@
+0 @I1182@ INDI
+1 NAME Susan /Kelly/
+2 GIVN Susan
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1851
+1 DEAT
+2 DATE 1921
+1 FAMC @F1047@
+1 FAMS @F1021@
+0 @I1183@ INDI
+1 NAME Clara /Baker/
+2 GIVN Clara
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1855
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1899
+2 PLAC Bath, Somerset, England
+1 FAMC @F1003@
+0 @I1184@ INDI
+1 NAME Albert /Kelly/
+2 GIVN Albert
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1913
+1 DEAT
+2 DATE 1989
+2 PLAC Perth, Perthshire, Scotland
+1 FAMC @F1035@
+1 FAMS @F1013@
+0 @I1185@ INDI
+1 NAME James /Taylor/
+2 GIVN James
+2 SURN Taylor
+1 SEX M
+1 BIRT
+2 DATE 1927
+1 DEAT
+2 PLAC Dundee, Angus, Scotland
+1 FAMC @F1061@
+0 @I1186@ INDI
+1 NAME Arthur /Hughes/
+2 GIVN Arthur
+2 SURN Hughes
+1 SEX M
+1 BIRT
+2 DATE 1865
+2 PLAC Chester, Cheshire, England
+1 DEAT
+2 DATE 1944
+2 PLAC Lancaster, Lancashire, England
+1 FAMS @F1040@
+0 @I1187@ INDI
+1 NAME Harriet /Cooper/
+2 GIVN Harriet
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 DATE 1877
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1962
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1050@
+1 FAMS @F1028@
+0 @I1188@ INDI
+1 NAME Robert /Kelly/
+2 GIVN Robert
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1918
+1 DEAT
+2 DATE 1989
+2 PLAC Galway, Ireland
+1 FAMC @F1034@
+0 @I1189@ INDI
+1 NAME Albert /Cooper/
+2 GIVN Albert
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1943
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1989
+1 FAMC @F1017@
+0 @I1190@ INDI
+1 NAME Emma /Stewart/
+2 GIVN Emma
+2 SURN Stewart
+1 SEX F
+1 BIRT
+2 DATE 1911
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1065@
+1 FAMS @F1023@
+0 @I1191@ INDI
+1 NAME Walter /Cohen/
+2 GIVN Walter
+2 SURN Cohen
+1 SEX M
+1 BIRT
+2 DATE 1822
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1880
+2 PLAC Bath, Somerset, England
+1 FAMC @F1048@
+1 FAMS @F1008@
+0 @I1192@ INDI
+1 NAME Walter /Dawson/
+2 GIVN Walter
+2 SURN Dawson
+1 SEX M
+1 BIRT
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 2018
+2 PLAC Bath, Somerset, England
+1 FAMC @F1044@
+0 @I1193@ INDI
+1 NAME Susan /Baker/
+2 GIVN Susan
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1860
+2 PLAC Chester, Cheshire, England
+1 DEAT
+2 DATE 1934
+2 PLAC Chester, Cheshire, England
+1 FAMC @F1027@
+1 FAMS @F1040@
+0 @I1194@ INDI
+1 NAME Emma /Taylor/
+2 GIVN Emma
+2 SURN Taylor
+1 SEX F
+1 BIRT
+2 DATE 1919
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1022@
+0 @I1195@ INDI
+1 NAME John /Baker/
+2 GIVN John
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1945
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 2002
+2 PLAC Bath, Somerset, England
+1 FAMC @F1064@
+0 @I1196@ INDI
+1 NAME Catherine /Kelly/
+2 GIVN Catherine
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 DATE 1916
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1980
+2 PLAC Galway, Ireland
+1 FAMC @F1034@
+0 @I1197@ INDI
+1 NAME Charlie /Kelly/
+2 GIVN Charlie
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1869
+2 PLAC Boston, Massachusetts, USA
+1 FAMS @F1025@
+0 @I1198@ INDI
+1 NAME Edith /Baker/
+2 GIVN Edith
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1816
+1 DEAT
+2 PLAC Bristol, Gloucestershire, England
+1 FAMC @F1020@
+1 FAMS @F1029@
+0 @I1199@ INDI
+1 NAME Walter /Cooper/
+2 GIVN Walter
+2 SURN Cooper
+1 SEX M
+1 DEAT
+2 DATE 1967
+2 PLAC Galway, Ireland
+1 FAMC @F1030@
+1 FAMS @F1024@
+0 @I1200@ INDI
+1 NAME Albert /Kelly/
+2 GIVN Albert
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1845
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1892
+2 PLAC Boston, Massachusetts, USA
+1 FAMC @F1047@
+1 FAMS @F1012@
+0 @I1201@ INDI
+1 NAME Geo /Kelly/
+2 GIVN Geo
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1906
+2 PLAC Cork, Ireland
+1 FAMC @F1051@
+1 FAMS @F1009@
+0 @I1202@ INDI
+1 NAME Richard /Kelly/
+2 GIVN Richard
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1876
+2 PLAC Cork, Ireland
+1 DEAT
+2 DATE 1931
+2 PLAC Hartford, Connecticut, USA
+1 FAMC @F1007@
+1 FAMS @F1051@
+0 @I1203@ INDI
+1 NAME Susan /Couper/
+2 GIVN Susan
+2 SURN Couper
+1 SEX F
+1 BIRT
+2 DATE 1948
+1 DEAT
+2 DATE 1994
+2 PLAC Chester, Cheshire, England
+1 FAMC @F1017@
+0 @I1204@ INDI
+1 NAME Arthur /Kelly/
+2 GIVN Arthur
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1852
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1897
+1 FAMC @F1029@
+1 FAMS @F1015@
+0 @I1205@ INDI
+1 NAME James /Kelley/
+2 GIVN James
+2 SURN Kelley
+1 SEX M
+1 BIRT
+2 DATE 1916
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1035@
+0 @I1206@ INDI
+1 NAME Harriet /Backer/
+2 GIVN Harriet
+2 SURN Backer
+1 SEX F
+1 BIRT
+2 DATE 1857
+1 DEAT
+2 DATE 1925
+2 PLAC Bath, Somerset, England
+1 FAMC @F1027@
+1 FAMS @F1063@
+0 @I1207@ INDI
+1 NAME Edward /Cooper/
+2 GIVN Edward
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1784
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1861
+2 PLAC Galway, Ireland
+1 FAMS @F1033@
+0 @I1208@ INDI
+1 NAME Frederick /Kelly/
+2 GIVN Frederick
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1913
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1977
+2 PLAC Galway, Ireland
+1 FAMC @F1065@
+1 FAMS @F1002@
+0 @I1209@ INDI
+1 NAME Margaret /Baker/
+2 GIVN Margaret
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1884
+1 DEAT
+2 DATE 1932
+2 PLAC Bath, Somerset, England
+1 FAMC @F1041@
+0 @I1210@ INDI
+1 NAME Sarah /Gray/
+2 GIVN Sarah
+2 SURN Gray
+1 SEX F
+1 BIRT
+2 DATE 1883
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1942
+2 PLAC Perth, Perthshire, Scotland
+1 FAMS @F1022@
+0 @I1211@ INDI
+1 NAME Saml /Cooper/
+2 GIVN Saml
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1900
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1989
+1 FAMC @F1030@
+1 FAMS @F1055@
+0 @I1212@ INDI
+1 NAME Mary /Taylor/
+2 GIVN Mary
+2 SURN Taylor
+1 SEX F
+1 BIRT
+2 DATE 1890
+1 DEAT
+2 DATE 1930
+1 FAMC @F1060@
+1 FAMS @F1036@
+0 @I1213@ INDI
+1 NAME Edward /Couper/
+2 GIVN Edward
+2 SURN Couper
+1 SEX M
+1 BIRT
+2 DATE 1846
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1046@
+1 FAMS @F1050@
+0 @I1214@ INDI
+1 NAME Emma /Kelly/
+2 GIVN Emma
+2 SURN Kelly
+1 SEX F
+1 DEAT
+2 DATE 1854
+2 PLAC Norwich, Norfolk, England
+1 FAMC @F1031@
+0 @I1215@ INDI
+1 NAME Emma /Baker/
+2 GIVN Emma
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1849
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1852
+2 PLAC Bath, Somerset, England
+1 FAMC @F1003@
+0 @I1216@ INDI
+1 NAME Elizabeth /Baker/
+2 GIVN Elizabeth
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1821
+2 PLAC Bath, Somerset, England
+1 DEAT
+2 DATE 1897
+2 PLAC Albany, New York, USA
+1 FAMS @F1003@
+0 @I1217@ INDI
+1 NAME Samuel /Kelly/
+2 GIVN Samuel
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1874
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1944
+1 FAMC @F1012@
+1 FAMS @F1053@
+0 @I1218@ INDI
+1 NAME Benjamin /Cooper/
+2 GIVN Benjamin
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1046@
+0 @I1219@ INDI
+1 NAME Samuel /Baker/
+2 GIVN Samuel
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1920
+1 DEAT
+2 DATE 1970
+2 PLAC Bath, Somerset, England
+1 FAMC @F1032@
+0 @I1220@ INDI
+1 NAME Henry /Kelly/
+2 GIVN Henry
+2 SURN Kelly
+1 SEX M
+1 BIRT
+2 DATE 1816
+1 FAMC @F1025@
+1 FAMS @F1047@
+0 @I1221@ INDI
+1 NAME Samuel /Baker/
+2 GIVN Samuel
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1785
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1866
+1 FAMS @F1020@
+0 @I1222@ INDI
+1 NAME Joseph /Kelley/
+2 GIVN Joseph
+2 SURN Kelley
+1 SEX M
+1 BIRT
+2 DATE 1941
+2 PLAC Lancaster, Lancashire, England
+1 DEAT
+2 DATE 1989
+1 FAMC @F1002@
+0 @I1223@ INDI
+1 NAME Louisa /Brown/
+2 GIVN Louisa
+2 SURN Brown
+1 SEX F
+1 BIRT
+2 DATE 1893
+2 PLAC Bristol, Gloucestershire, England
+1 DEAT
+2 DATE 1941
+2 PLAC Bath, Somerset, England
+1 FAMC @F1052@
+0 @I1224@ INDI
+1 NAME Jos /Baker/
+2 GIVN Jos
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1889
+1 DEAT
+2 DATE 1954
+1 FAMC @F1041@
+0 @I1225@ INDI
+1 NAME Catherine /Cooper/
+2 GIVN Catherine
+2 SURN Cooper
+1 SEX F
+1 BIRT
+2 PLAC Leeds, Yorkshire, England
+1 DEAT
+2 DATE 1934
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1021@
+1 FAMS @F1051@
+0 @I1226@ INDI
+1 NAME Jno /Baker/
+2 GIVN Jno
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1853
+1 DEAT
+2 DATE 1936
+1 FAMC @F1003@
+1 FAMS @F1041@
+0 @I1227@ INDI
+1 NAME Daniel /Brown/
+2 GIVN Daniel
+2 SURN Brown
+1 SEX M
+1 BIRT
+2 PLAC Bristol, Gloucestershire, England
+1 DEAT
+2 DATE 1974
+2 PLAC Bristol, Gloucestershire, England
+1 FAMC @F1052@
+0 @I1228@ INDI
+1 NAME Edith /Kelly/
+2 GIVN Edith
+2 SURN Kelly
+1 SEX F
+1 BIRT
+2 PLAC Galway, Ireland
+1 DEAT
+2 DATE 1981
+2 PLAC Galway, Ireland
+1 FAMC @F1034@
+0 @I1229@ INDI
+1 NAME Arthur /Baker/
+2 GIVN Arthur
+2 SURN Baker
+1 SEX M
+1 BIRT
+2 DATE 1856
+2 PLAC Norwich, Norfolk, England
+1 DEAT
+2 PLAC Halifax, Yorkshire, England
+1 FAMC @F1039@
+1 FAMS @F1001@
+0 @I1230@ INDI
+1 NAME Robert /Cooper/
+2 GIVN Robert
+2 SURN Cooper
+1 SEX M
+1 BIRT
+2 DATE 1931
+1 DEAT
+2 DATE 1977
+2 PLAC Leeds, Yorkshire, England
+1 FAMC @F1026@
+0 @I1231@ INDI
+1 NAME James /Cohen/
+2 GIVN James
+2 SURN Cohen
+1 SEX M
+1 BIRT
+2 DATE 1852
+2 PLAC Boston, Massachusetts, USA
+1 DEAT
+2 DATE 1853
+1 FAMC @F1008@
+0 @I1232@ INDI
+1 NAME Elizabeth /Baker/
+2 GIVN Elizabeth
+2 SURN Baker
+1 SEX F
+1 BIRT
+2 DATE 1824
+2 PLAC Salem, Massachusetts, USA
+1 DEAT
+2 DATE 1872
+2 PLAC Salem, Massachusetts, USA
+1 FAMC @F1020@
+1 FAMS @F1016@
+0 @F1001@ FAM
+1 HUSB @I1229@
+1 WIFE @I1109@
+1 CHIL @I1130@
+1 MARR
+2 DATE 1880
+0 @F1002@ FAM
+1 HUSB @I1208@
+1 WIFE @I1009@
+1 CHIL @I1222@
+0 @F1003@ FAM
+1 HUSB @I1136@
+1 WIFE @I1216@
+1 CHIL @I1131@
+1 CHIL @I1215@
+1 CHIL @I1017@
+1 CHIL @I1050@
+1 CHIL @I1226@
+1 CHIL @I1183@
+1 MARR
+2 DATE 1846
+0 @F1004@ FAM
+1 HUSB @I1075@
+1 WIFE @I1022@
+1 CHIL @I1175@
+1 MARR
+2 DATE 1922
+0 @F1005@ FAM
+1 HUSB @I1180@
+1 WIFE @I1131@
+1 CHIL @I1168@
+1 CHIL @I1132@
+1 MARR
+2 DATE 1877
+0 @F1006@ FAM
+1 HUSB @I1014@
+1 WIFE @I1176@
+1 CHIL @I1062@
+1 CHIL @I1162@
+1 CHIL @I1066@
+1 CHIL @I1075@
+1 MARR
+2 DATE 1886
+0 @F1007@ FAM
+1 HUSB @I1100@
+1 WIFE @I1166@
+1 CHIL @I1202@
+1 CHIL @I1135@
+1 CHIL @I1074@
+1 CHIL @I1173@
+1 CHIL @I1070@
+1 MARR
+2 DATE 1876
+0 @F1008@ FAM
+1 HUSB @I1191@
+1 WIFE @I1034@
+1 CHIL @I1231@
+1 CHIL @I1115@
+1 MARR
+2 DATE 1851
+0 @F1009@ FAM
+1 HUSB @I1201@
+1 WIFE @I1071@
+1 CHIL @I1020@
+1 CHIL @I1110@
+1 CHIL @I1181@
+1 CHIL @I1054@
+1 MARR
+2 DATE 1934
+0 @F1010@ FAM
+1 HUSB @I1093@
+1 WIFE @I1159@
+1 CHIL @I1048@
+1 MARR
+2 DATE 1911
+0 @F1011@ FAM
+1 HUSB @I1122@
+1 WIFE @I1031@
+1 CHIL @I1141@
+1 CHIL @I1002@
+1 MARR
+2 DATE 1911
+0 @F1012@ FAM
+1 HUSB @I1200@
+1 WIFE @I1146@
+1 CHIL @I1217@
+1 CHIL @I1058@
+1 CHIL @I1157@
+1 CHIL @I1119@
+1 CHIL @I1027@
+1 MARR
+2 DATE 1873
+0 @F1013@ FAM
+1 HUSB @I1184@
+1 WIFE @I1035@
+1 MARR
+2 DATE 1940
+0 @F1014@ FAM
+1 HUSB @I1042@
+1 CHIL @I1035@
+0 @F1015@ FAM
+1 HUSB @I1204@
+1 WIFE @I1138@
+1 CHIL @I1118@
+1 CHIL @I1147@
+1 CHIL @I1004@
+1 CHIL @I1039@
+1 CHIL @I1055@
+1 CHIL @I1177@
+1 MARR
+2 DATE 1880
+0 @F1016@ FAM
+1 HUSB @I1170@
+1 WIFE @I1232@
+1 CHIL @I1061@
+1 MARR
+2 DATE 1855
+0 @F1017@ FAM
+1 HUSB @I1141@
+1 WIFE @I1011@
+1 CHIL @I1189@
+1 CHIL @I1163@
+1 CHIL @I1203@
+1 MARR
+2 DATE 1942
+0 @F1018@ FAM
+1 HUSB @I1179@
+1 WIFE @I1025@
+1 CHIL @I1081@
+1 CHIL @I1019@
+1 CHIL @I1133@
+1 CHIL @I1085@
+1 MARR
+2 DATE 1924
+0 @F1019@ FAM
+1 HUSB @I1134@
+1 WIFE @I1006@
+1 CHIL @I1005@
+1 MARR
+2 DATE 1855
+0 @F1020@ FAM
+1 HUSB @I1221@
+1 WIFE @I1079@
+1 CHIL @I1198@
+1 CHIL @I1129@
+1 CHIL @I1136@
+1 CHIL @I1232@
+1 CHIL @I1120@
+1 CHIL @I1105@
+0 @F1021@ FAM
+1 HUSB @I1016@
+1 WIFE @I1182@
+1 CHIL @I1171@
+1 CHIL @I1225@
+1 CHIL @I1122@
+1 CHIL @I1091@
+1 CHIL @I1072@
+1 MARR
+2 DATE 1875
+0 @F1022@ FAM
+1 HUSB @I1107@
+1 WIFE @I1210@
+1 CHIL @I1007@
+1 CHIL @I1015@
+1 CHIL @I1194@
+1 CHIL @I1036@
+0 @F1023@ FAM
+1 HUSB @I1008@
+1 WIFE @I1190@
+1 CHIL @I1059@
+1 CHIL @I1116@
+1 CHIL @I1139@
+1 CHIL @I1111@
+1 MARR
+2 DATE 1938
+0 @F1024@ FAM
+1 HUSB @I1199@
+1 WIFE @I1160@
+1 CHIL @I1095@
+1 CHIL @I1040@
+1 CHIL @I1150@
+1 CHIL @I1067@
+1 CHIL @I1049@
+1 CHIL @I1090@
+0 @F1025@ FAM
+1 HUSB @I1197@
+1 WIFE @I1103@
+1 CHIL @I1034@
+1 CHIL @I1220@
+1 CHIL @I1174@
+1 CHIL @I1076@
+1 CHIL @I1003@
+1 MARR
+2 DATE 1814
+0 @F1026@ FAM
+1 HUSB @I1057@
+1 WIFE @I1097@
+1 CHIL @I1102@
+1 CHIL @I1230@
+1 CHIL @I1013@
+1 CHIL @I1124@
+1 CHIL @I1065@
+1 MARR
+2 DATE 1929
+0 @F1027@ FAM
+1 HUSB @I1120@
+1 WIFE @I1137@
+1 CHIL @I1078@
+1 CHIL @I1044@
+1 CHIL @I1164@
+1 CHIL @I1114@
+1 CHIL @I1206@
+1 CHIL @I1193@
+1 MARR
+2 DATE 1848
+0 @F1028@ FAM
+1 HUSB @I1033@
+1 WIFE @I1187@
+1 CHIL @I1160@
+1 MARR
+2 DATE 1905
+0 @F1029@ FAM
+1 HUSB @I1003@
+1 WIFE @I1198@
+1 CHIL @I1204@
+1 CHIL @I1018@
+1 MARR
+2 DATE 1850
+0 @F1030@ FAM
+1 HUSB @I1171@
+1 WIFE @I1144@
+1 CHIL @I1179@
+1 CHIL @I1211@
+1 CHIL @I1108@
+1 CHIL @I1199@
+1 CHIL @I1057@
+1 MARR
+2 DATE 1899
+0 @F1031@ FAM
+1 HUSB @I1076@
+1 WIFE @I1155@
+1 CHIL @I1154@
+1 CHIL @I1100@
+1 CHIL @I1180@
+1 CHIL @I1214@
+1 MARR
+2 DATE 1844
+0 @F1032@ FAM
+1 HUSB @I1127@
+1 WIFE @I1092@
+1 CHIL @I1064@
+1 CHIL @I1219@
+1 CHIL @I1030@
+1 CHIL @I1053@
+1 CHIL @I1178@
+1 MARR
+2 DATE 1915
+0 @F1033@ FAM
+1 HUSB @I1207@
+1 WIFE @I1128@
+1 CHIL @I1047@
+1 MARR
+2 DATE 1814
+0 @F1034@ FAM
+1 HUSB @I1173@
+1 WIFE @I1037@
+1 CHIL @I1149@
+1 CHIL @I1096@
+1 CHIL @I1196@
+1 CHIL @I1188@
+1 CHIL @I1228@
+1 MARR
+2 DATE 1912
+0 @F1035@ FAM
+1 HUSB @I1157@
+1 WIFE @I1041@
+1 CHIL @I1088@
+1 CHIL @I1184@
+1 CHIL @I1205@
+1 CHIL @I1086@
+1 CHIL @I1029@
+1 MARR
+2 DATE 1909
+0 @F1036@ FAM
+1 HUSB @I1024@
+1 WIFE @I1212@
+1 CHIL @I1068@
+1 MARR
+2 DATE 1918
+0 @F1037@ FAM
+1 HUSB @I1074@
+1 WIFE @I1167@
+1 CHIL @I1104@
+1 MARR
+2 DATE 1902
+0 @F1038@ FAM
+1 HUSB @I1114@
+1 WIFE @I1063@
+1 CHIL @I1042@
+1 CHIL @I1094@
+1 MARR
+2 DATE 1881
+0 @F1039@ FAM
+1 HUSB @I1105@
+1 WIFE @I1089@
+1 CHIL @I1229@
+1 CHIL @I1014@
+1 CHIL @I1172@
+1 MARR
+2 DATE 1854
+0 @F1040@ FAM
+1 HUSB @I1186@
+1 WIFE @I1193@
+1 CHIL @I1148@
+1 MARR
+2 DATE 1894
+0 @F1041@ FAM
+1 HUSB @I1226@
+1 WIFE @I1115@
+1 CHIL @I1092@
+1 CHIL @I1209@
+1 CHIL @I1026@
+1 CHIL @I1224@
+1 MARR
+2 DATE 1881
+0 @F1042@ FAM
+1 HUSB @I1017@
+1 WIFE @I1158@
+1 CHIL @I1033@
+1 CHIL @I1167@
+1 CHIL @I1073@
+0 @F1043@ FAM
+1 HUSB @I1123@
+1 WIFE @I1108@
+1 CHIL @I1106@
+1 CHIL @I1069@
+1 MARR
+2 DATE 1930
+0 @F1044@ FAM
+1 HUSB @I1112@
+1 WIFE @I1098@
+1 CHIL @I1153@
+1 CHIL @I1145@
+1 CHIL @I1192@
+1 CHIL @I1169@
+1 MARR
+2 DATE 1937
+0 @F1045@ FAM
+1 HUSB @I1010@
+1 WIFE @I1091@
+1 CHIL @I1051@
+1 CHIL @I1112@
+1 CHIL @I1032@
+1 CHIL @I1151@
+1 MARR
+2 DATE 1905
+0 @F1046@ FAM
+1 HUSB @I1047@
+1 WIFE @I1129@
+1 CHIL @I1213@
+1 CHIL @I1218@
+1 CHIL @I1016@
+1 MARR
+2 DATE 1844
+0 @F1047@ FAM
+1 HUSB @I1220@
+1 WIFE @I1143@
+1 CHIL @I1021@
+1 CHIL @I1200@
+1 CHIL @I1109@
+1 CHIL @I1182@
+1 CHIL @I1083@
+1 MARR
+2 DATE 1843
+0 @F1048@ FAM
+1 HUSB @I1012@
+1 WIFE @I1126@
+1 CHIL @I1191@
+1 CHIL @I1137@
+1 MARR
+2 DATE 1822
+0 @F1049@ FAM
+1 HUSB @I1148@
+1 WIFE @I1121@
+1 MARR
+2 DATE 1923
+0 @F1050@ FAM
+1 HUSB @I1213@
+1 WIFE @I1021@
+1 CHIL @I1187@
+1 MARR
+2 DATE 1875
+0 @F1051@ FAM
+1 HUSB @I1202@
+1 WIFE @I1225@
+1 CHIL @I1201@
+1 MARR
+2 DATE 1905
+0 @F1052@ FAM
+1 HUSB @I1028@
+1 WIFE @I1005@
+1 CHIL @I1056@
+1 CHIL @I1223@
+1 CHIL @I1099@
+1 CHIL @I1156@
+1 CHIL @I1227@
+1 CHIL @I1071@
+1 MARR
+2 DATE 1889
+0 @F1053@ FAM
+1 HUSB @I1217@
+1 WIFE @I1080@
+1 CHIL @I1025@
+1 MARR
+2 DATE 1899
+0 @F1054@ FAM
+1 HUSB @I1177@
+1 WIFE @I1070@
+1 CHIL @I1113@
+1 MARR
+2 DATE 1914
+0 @F1055@ FAM
+1 HUSB @I1211@
+1 WIFE @I1125@
+1 CHIL @I1087@
+1 CHIL @I1082@
+1 CHIL @I1046@
+1 CHIL @I1077@
+1 MARR
+2 DATE 1922
+0 @F1056@ FAM
+1 HUSB @I1083@
+1 WIFE @I1044@
+1 CHIL @I1038@
+1 MARR
+2 DATE 1876
+0 @F1057@ FAM
+1 HUSB @I1007@
+1 WIFE @I1088@
+1 CHIL @I1142@
+1 MARR
+2 DATE 1942
+0 @F1058@ FAM
+1 HUSB @I1172@
+1 WIFE @I1060@
+1 CHIL @I1127@
+1 CHIL @I1023@
+1 CHIL @I1024@
+1 CHIL @I1121@
+1 CHIL @I1045@
+0 @F1059@ FAM
+1 HUSB @I1113@
+1 WIFE @I1084@
+1 MARR
+2 DATE 1938
+0 @F1060@ FAM
+1 HUSB @I1061@
+1 WIFE @I1161@
+1 CHIL @I1107@
+1 CHIL @I1093@
+1 CHIL @I1212@
+1 CHIL @I1022@
+1 CHIL @I1052@
+1 MARR
+2 DATE 1884
+0 @F1061@ FAM
+1 HUSB @I1052@
+1 WIFE @I1072@
+1 CHIL @I1001@
+1 CHIL @I1185@
+1 CHIL @I1140@
+1 CHIL @I1152@
+1 MARR
+2 DATE 1924
+0 @F1062@ FAM
+1 HUSB @I1073@
+1 WIFE @I1130@
+1 CHIL @I1043@
+1 MARR
+2 DATE 1905
+0 @F1063@ FAM
+1 HUSB @I1165@
+1 WIFE @I1206@
+1 CHIL @I1010@
+1 MARR
+2 DATE 1880
+0 @F1064@ FAM
+1 HUSB @I1178@
+1 WIFE @I1001@
+1 CHIL @I1195@
+1 CHIL @I1117@
+0 @F1065@ FAM
+1 HUSB @I1119@
+1 WIFE @I1118@
+1 CHIL @I1123@
+1 CHIL @I1101@
+1 CHIL @I1190@
+1 CHIL @I1208@
+0 @F1066@ FAM
+1 HUSB @I1094@
+1 WIFE @I1027@
+1 CHIL @I1084@
+1 MARR
+2 DATE 1906
+0 TRLR

@@ -1,0 +1,141 @@
+import { useState } from "react";
+import type { EvalResult, ExportResult, Flag } from "../core/types";
+import type { KinMergeClient } from "../client";
+import { errorText, pct } from "./format";
+
+export function FlagsPanel({ flags }: { flags: Flag[] }) {
+  return (
+    <section className="panel" aria-labelledby="flags-title">
+      <h2 id="flags-title">Flags ({flags.length})</h2>
+      {flags.length === 0 ? (
+        <p className="muted">No flags. KinMerge checks parents and dates after every merge.</p>
+      ) : (
+        <ul className="flags">
+          {flags.map((f, i) => (
+            <li key={i}>
+              <span className="badge warn">{f.kind}</span> {f.message}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export interface GraphGain {
+  /** True pairs in the demo truth file. */
+  truthTotal: number;
+  /** Accepted true pairs. */
+  merged: number;
+  /** Accepted true pairs whose candidate came from graph propagation, not name matching. */
+  viaGraph: number;
+}
+
+export function ResultsPanel({ result, gain }: { result: EvalResult | null; gain: GraphGain | null }) {
+  return (
+    <section className="panel" aria-labelledby="results-title">
+      <h2 id="results-title">Results against the demo truth</h2>
+      {gain && (
+        <p className="headline">
+          You merged <strong>{gain.merged}</strong> of {gain.truthTotal} true pairs.{" "}
+          <strong className="graph-text">{gain.viaGraph}</strong> of them were found only through relatives: name
+          matching never suggested them.
+        </p>
+      )}
+      {!result ? (
+        <p className="muted">Computing…</p>
+      ) : (
+        <>
+          <dl className="results">
+            <div><dt>Precision</dt><dd>{pct(result.precision)}</dd></div>
+            <div><dt>Recall</dt><dd>{pct(result.recall)}</dd></div>
+            <div><dt>True positives</dt><dd>{result.truePositives}</dd></div>
+            <div><dt>False positives</dt><dd>{result.falsePositives}</dd></div>
+            <div><dt>False negatives</dt><dd>{result.falseNegatives}</dd></div>
+          </dl>
+          <p className="muted">Synthetic data only. Recall counts every true pair, including ones not yet reviewed.</p>
+        </>
+      )}
+      <p className="muted">
+        Benchmark from <span className="mono">docs/RESULTS.md</span> (10 held-out synthetic worlds, automatic merging at
+        score 0.5): name matching alone reaches recall 0.78; with graph propagation recall is 1.00 at precision 0.998,
+        and about 36 true pairs per world are found only through relatives.
+      </p>
+    </section>
+  );
+}
+
+function download(text: string, fileName: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const FILE_NAME = "kinmerge-merged.ged";
+
+export function ExportPanel({ client }: { client: KinMergeClient }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<ExportResult | null>(null);
+  const [done, setDone] = useState(false);
+
+  async function prepare() {
+    setBusy(true);
+    setError(null);
+    setDone(false);
+    try {
+      const res = await client.exportGedcom();
+      if (res.warnings.length === 0) {
+        download(res.text, FILE_NAME);
+        setDone(true);
+      } else setPending(res);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel" aria-labelledby="export-title">
+      <h2 id="export-title">Export</h2>
+      <p className="muted">One GEDCOM file with confirmed duplicates merged.</p>
+      {!pending && (
+        <button type="button" onClick={prepare} disabled={busy}>
+          {busy ? "Preparing…" : "Export merged GEDCOM"}
+        </button>
+      )}
+      {pending && (
+        <div role="alert">
+          <p>Before you download, note these warnings:</p>
+          <ul className="warnings">
+            {pending.warnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+          <div className="actions">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                download(pending.text, FILE_NAME);
+                setPending(null);
+                setDone(true);
+              }}
+            >
+              Download {FILE_NAME}
+            </button>
+            <button type="button" onClick={() => setPending(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {done && <p className="ok" role="status">Saved {FILE_NAME}.</p>}
+      {error && <p className="error" role="alert">Export failed: {error}</p>}
+    </section>
+  );
+}

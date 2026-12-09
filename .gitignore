@@ -1,0 +1,14 @@
+node_modules
+dist
+scratch
+*.local
+*.tsbuildinfo
+.DS_Store
+# Never commit real family files. Demo data and test fixtures are synthetic and re-included below.
+*.ged
+*.GED
+*.Ged
+*.gedcom
+*.GEDCOM
+!public/demo/*.ged
+!tests/fixtures/*.ged
