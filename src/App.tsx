@@ -92,6 +92,7 @@ export default function App({ client }: { client: KinMergeClient }) {
   const reviewingLater = selectedId !== null && deferred.has(selectedId);
   const visible = reviewingLater ? later : ready;
   const current = visible.find((c) => c.id === selectedId);
+  const limited = stats?.limitedSearchPeople ?? 0;
   const open = stats?.candidates.open ?? queue.length;
   const selectedDetail = detail?.id === selectedId ? detail : null;
   const cardReady = !detailLoading && selectedDetail?.status === "open";
@@ -481,6 +482,7 @@ export default function App({ client }: { client: KinMergeClient }) {
           reports={reports}
           problems={problems}
           seeded={seeded}
+          limited={limited}
           onDemo={loadDemo}
           onFiles={loadFiles}
         />
@@ -521,6 +523,7 @@ export default function App({ client }: { client: KinMergeClient }) {
             <Queue
               queue={visible}
               total={open}
+              limited={limited > 0}
               more={Math.max(0, open - queue.length)}
               deferredCount={deferred.size}
               reviewingLater={reviewingLater}
@@ -559,6 +562,7 @@ export default function App({ client }: { client: KinMergeClient }) {
                 error={detailError}
                 deciding={deciding || detailLoading}
                 queueEmpty={open === 0}
+                limited={limited > 0}
                 reviewingLater={reviewingLater}
                 onToggleDeferred={toggleDeferred}
                 onSame={() => void decide(true)}

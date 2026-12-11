@@ -9,11 +9,12 @@ interface Props {
   /** Per tree, why the file cannot be used (for example it holds no people). */
   problems: Partial<Record<TreeId, string>>;
   seeded: number | null;
+  limited: number;
   onDemo: () => void;
   onFiles: (a: File, b: File) => void;
 }
 
-export function LoadPanel({ busy, reports, problems, seeded, onDemo, onFiles }: Props) {
+export function LoadPanel({ busy, reports, problems, seeded, limited, onDemo, onFiles }: Props) {
   const [fileA, setFileA] = useState<File | null>(null);
   const [fileB, setFileB] = useState<File | null>(null);
 
@@ -59,6 +60,12 @@ export function LoadPanel({ busy, reports, problems, seeded, onDemo, onFiles }: 
             </>
           )}
         </p>
+        {limited > 0 && (
+          <p className="load-warn warn-text" role="status">
+            Name matching was limited for {plural(limited, "person", "people")} in large groups.
+            Add birth dates or a town and region to the source files, or confirm relatives to find more pairs.
+          </p>
+        )}
         {warningCount > 0 && (
           <p className="load-warn" role="status">
             <span className="badge warn">{plural(warningCount, "load warning")}</span>{" "}

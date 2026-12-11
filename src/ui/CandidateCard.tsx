@@ -9,6 +9,7 @@ interface Props {
   error: string | null;
   deciding: boolean;
   queueEmpty: boolean;
+  limited: boolean;
   reviewingLater: boolean;
   onToggleDeferred: () => void;
   onSame: () => void;
@@ -36,7 +37,7 @@ function norm(v: string | number | null): string {
 }
 
 export function CandidateCard({
-  detail, loading, error, deciding, queueEmpty, reviewingLater, onToggleDeferred, onSame, onNotSame,
+  detail, loading, error, deciding, queueEmpty, limited, reviewingLater, onToggleDeferred, onSame, onNotSame,
 }: Props) {
   if (error) {
     return (
@@ -51,7 +52,8 @@ export function CandidateCard({
         <p className="muted">{loading
             ? "Loading candidate…"
             : queueEmpty
-              ? "Nothing left to review. Export the merged tree below."
+              ? limited ? "Some records had limited searches. Check the load report before exporting."
+                : "Nothing left to review. Export the merged tree below."
               : "Open Review later in the queue to revisit deferred pairs."}</p>
       </section>
     );

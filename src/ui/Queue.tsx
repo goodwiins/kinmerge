@@ -8,6 +8,7 @@ interface Props {
   queue: Candidate[];
   /** All open candidates in the engine. */
   total: number;
+  limited: boolean;
   /** Open candidates outside the fetched page and pinned rows. */
   more: number;
   deferredCount: number;
@@ -23,7 +24,7 @@ interface Props {
 }
 
 export function Queue({
-  queue, total, more, deferredCount, reviewingLater, onReviewLater, onBack,
+  queue, total, limited, more, deferredCount, reviewingLater, onReviewLater, onBack,
   selectedId, fresh, busy, onSelect, onShowMore,
 }: Props) {
   const listRef = useRef<HTMLOListElement>(null);
@@ -45,7 +46,9 @@ export function Queue({
       )}
       {queue.length === 0 ? (
         <p className="muted">
-          {total > 0 ? "All pairs on this page are deferred." : "No open candidates. Every suggestion has been reviewed."}
+          {total > 0 ? "All pairs on this page are deferred." :
+            limited ? "No open suggestions. Some records had limited searches." :
+            "No open candidates. Every suggestion has been reviewed."}
         </p>
       ) : (
         <ol ref={listRef}>
