@@ -441,7 +441,7 @@ describe("evaluate and autoMerge", () => {
     engine.autoMerge("graph", SCORE.suggest);
     const r = engine.evaluate(TRUTH);
     expect(r).toMatchObject({ precision: 1, recall: 1 });
-    expect(r.recall).toBeGreaterThan(base.recall);
+    expect(r.recall).toBeGreaterThan(base.recall!);
     expect(engine.stats().candidates.viaGraph).toBeGreaterThan(0);
   });
 });

@@ -220,9 +220,9 @@ export interface TruthPair {
 
 export interface EvalResult {
   /** Over accepted pairs. */
-  precision: number;
+  precision: number | null;
   /** Accepted true pairs / all true pairs (blocking misses count as misses). */
-  recall: number;
+  recall: number | null;
   truePositives: number;
   falsePositives: number;
   falseNegatives: number;

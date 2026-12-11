@@ -96,8 +96,8 @@ export function ResultsPanel({ result, gain }: { result: EvalResult | null; gain
       ) : (
         <>
           <dl className="results">
-            <div><dt>Precision</dt><dd>{pct(result.precision)}</dd></div>
-            <div><dt>Recall</dt><dd>{pct(result.recall)}</dd></div>
+            <div><dt>Precision</dt><dd>{result.precision === null ? "N/A" : pct(result.precision)}</dd></div>
+            <div><dt>Recall</dt><dd>{result.recall === null ? "N/A" : pct(result.recall)}</dd></div>
             <div><dt>True positives</dt><dd>{result.truePositives}</dd></div>
             <div><dt>False positives</dt><dd>{result.falsePositives}</dd></div>
             <div><dt>False negatives</dt><dd>{result.falseNegatives}</dd></div>

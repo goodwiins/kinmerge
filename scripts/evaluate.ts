@@ -26,9 +26,12 @@ export type Mode = "attribute" | "graph";
 export interface SeedResult {
   seed: number;
   mode: Mode;
-  precision: number;
-  recall: number;
-  f1: number;
+  coverage: number | null;
+  unresolved: number;
+  falsePositives: number;
+  precision: number | null;
+  recall: number | null;
+  f1: number | null;
   truePairs: number;
   accepted: number;
   /** True pairs accepted from a 'graph' candidate: found only through propagation. */
@@ -36,7 +39,9 @@ export interface SeedResult {
   ms: number;
 }
 
-const f1 = (p: number, r: number) => (p + r === 0 ? 0 : (2 * p * r) / (p + r));
+const f1 = (p: number | null, r: number | null) =>
+  p === null || r === null ? null : p + r === 0 ? 0 : (2 * p * r) / (p + r);
+const metric = (x: number | null) => x === null ? "N/A" : x.toFixed(3);
 
 export function runSeed(seed: number, mode: Mode, threshold = SCORE.suggest): SeedResult {
   const t0 = performance.now();
@@ -45,6 +50,8 @@ export function runSeed(seed: number, mode: Mode, threshold = SCORE.suggest): Se
   engine.loadTree("A", "tree-a.ged", demo.a);
   engine.loadTree("B", "tree-b.ged", demo.b);
   engine.seedCandidates();
+  const initial = new Set(engine.candidates().map(c => `${c.a.xref}|${c.b.xref}`));
+  const covered = demo.truth.filter(t => initial.has(`${t.a}|${t.b}`)).length;
   const { accepted } = engine.autoMerge(mode, threshold);
   const ev = engine.evaluate(demo.truth);
   const truth = new Set(demo.truth.map((t) => `${t.a}|${t.b}`));
@@ -54,6 +61,9 @@ export function runSeed(seed: number, mode: Mode, threshold = SCORE.suggest): Se
   return {
     seed,
     mode,
+    coverage: demo.truth.length ? covered / demo.truth.length : null,
+    unresolved: engine.stats().candidates.open,
+    falsePositives: ev.falsePositives,
     precision: ev.precision,
     recall: ev.recall,
     f1: f1(ev.precision, ev.recall),
@@ -70,9 +80,12 @@ function meanSd(xs: number[]): { mean: number; sd: number } {
   return { mean, sd };
 }
 
-const fmt = (xs: number[], digits = 3) => {
+const fmt = (values: (number | null)[], digits = 3) => {
+  const xs = values.filter(x => x !== null);
+  if (!xs.length) return "N/A (0)";
+  const count = xs.length === values.length ? "" : ` (n=${xs.length})`;
   const { mean, sd } = meanSd(xs);
-  return `${mean.toFixed(digits)} ± ${sd.toFixed(digits)}`;
+  return `${mean.toFixed(digits)} ± ${sd.toFixed(digits)}${count}`;
 };
 
 export function evaluateSeeds(seeds: number[], log = false): SeedResult[] {
@@ -83,7 +96,7 @@ export function evaluateSeeds(seeds: number[], log = false): SeedResult[] {
       out.push(r);
       if (log) {
         console.error(
-          `seed ${seed} ${mode.padEnd(9)} P ${r.precision.toFixed(3)} R ${r.recall.toFixed(3)} F1 ${r.f1.toFixed(3)}` +
+          `seed ${seed} ${mode.padEnd(9)} P ${metric(r.precision)} R ${metric(r.recall)} F1 ${metric(r.f1)}` +
             ` accepted ${r.accepted}/${r.truePairs} via graph ${r.viaGraph} (${r.ms} ms)`,
         );
       }
@@ -93,13 +106,14 @@ export function evaluateSeeds(seeds: number[], log = false): SeedResult[] {
 }
 
 export function summaryTable(results: SeedResult[]): string {
-  const rows = ["| Mode | Precision | Recall | F1 | True pairs found only via graph |", "|---|---|---|---|---|"];
+  const rows = ["| Mode | Precision | Recall | F1 | Graph-only true pairs | Initial coverage | False merges | Still open |", "|---|---|---|---|---|---|---|---|"];
   for (const mode of ["attribute", "graph"] as const) {
     const rs = results.filter((r) => r.mode === mode);
     const graphOnly = mode === "graph" ? fmt(rs.map((r) => r.viaGraph), 1) : "-";
     const name = mode === "attribute" ? "Name only (attribute)" : "Graph-assisted (KinMerge)";
     rows.push(
-      `| ${name} | ${fmt(rs.map((r) => r.precision))} | ${fmt(rs.map((r) => r.recall))} | ${fmt(rs.map((r) => r.f1))} | ${graphOnly} |`,
+      `| ${name} | ${fmt(rs.map((r) => r.precision))} | ${fmt(rs.map((r) => r.recall))} | ${fmt(rs.map((r) => r.f1))} | ${graphOnly} | ` +
+      `${fmt(rs.map(r => r.coverage))} | ${fmt(rs.map(r => r.falsePositives), 1)} | ${fmt(rs.map(r => r.unresolved), 1)} |`,
     );
   }
   return rows.join("\n");
@@ -115,8 +129,8 @@ function perSeedTable(results: SeedResult[]): string {
     const a = results.find((r) => r.seed === s && r.mode === "attribute")!;
     const g = results.find((r) => r.seed === s && r.mode === "graph")!;
     rows.push(
-      `| ${s} | ${a.truePairs} | ${a.precision.toFixed(3)} / ${a.recall.toFixed(3)} | ` +
-        `${g.precision.toFixed(3)} / ${g.recall.toFixed(3)} | ${g.viaGraph} |`,
+      `| ${s} | ${a.truePairs} | ${metric(a.precision)} / ${metric(a.recall)} | ` +
+        `${metric(g.precision)} / ${metric(g.recall)} | ${g.viaGraph} |`,
     );
   }
   return rows.join("\n");
@@ -154,7 +168,11 @@ Recall counts every person present in both trees; true pairs lost by name blocki
 
 ${summaryTable(results)}
 
-"True pairs found only via graph" counts accepted true pairs whose candidate was created by
+Initial coverage is the fraction of true pairs seeded before propagation. False merges and
+still-open suggestions are counts per world. Undefined ratios display as N/A and are excluded
+from means, with the contributing count shown when it differs from the number of worlds.
+
+"Graph-only true pairs" counts accepted true pairs whose candidate was created by
 propagation (source \`graph\`): name seeding never proposed them.
 
 ## Limits

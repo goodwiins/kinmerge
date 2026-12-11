@@ -465,8 +465,8 @@ export function createEngine(db: Db): KinMergeEngine {
       const fp = merged.size - tp;
       const fn = truthSet.size - tp;
       return {
-        precision: merged.size === 0 ? 1 : tp / merged.size,
-        recall: truthSet.size === 0 ? 1 : tp / truthSet.size,
+        precision: merged.size === 0 ? null : tp / merged.size,
+        recall: truthSet.size === 0 ? null : tp / truthSet.size,
         truePositives: tp,
         falsePositives: fp,
         falseNegatives: fn,
