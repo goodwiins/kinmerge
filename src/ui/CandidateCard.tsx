@@ -9,6 +9,8 @@ interface Props {
   error: string | null;
   deciding: boolean;
   queueEmpty: boolean;
+  reviewingLater: boolean;
+  onToggleDeferred: () => void;
   onSame: () => void;
   onNotSame: () => void;
 }
@@ -33,7 +35,9 @@ function norm(v: string | number | null): string {
   return v === null ? "" : String(v).trim().toLowerCase();
 }
 
-export function CandidateCard({ detail, loading, error, deciding, queueEmpty, onSame, onNotSame }: Props) {
+export function CandidateCard({
+  detail, loading, error, deciding, queueEmpty, reviewingLater, onToggleDeferred, onSame, onNotSame,
+}: Props) {
   if (error) {
     return (
       <section className="panel card" aria-live="polite">
@@ -48,7 +52,7 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
             ? "Loading candidate…"
             : queueEmpty
               ? "Nothing left to review. Export the merged tree below."
-              : "Select a candidate from the queue."}</p>
+              : "Open Review later in the queue to revisit deferred pairs."}</p>
       </section>
     );
   }
@@ -107,9 +111,9 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
           className="scorebar"
           role="meter"
           aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(score.total * 100)}
-          aria-label="Total match score"
+          aria-valuemax={1}
+          aria-valuenow={score.total}
+          aria-label="Match score"
         >
           <div className={score.total >= 0.85 ? "fill strong" : "fill"} style={{ width: pct(score.total) }} />
           <span className="tick" style={{ left: "50%" }} title="Suggest threshold" />
@@ -118,7 +122,7 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
         <p className="score-nums">
           <span>attributes {score.attr.toFixed(2)}</span>
           <span>context {signed(score.ctx)}</span>
-          <strong>total {pct(score.total)}</strong>
+          <strong>Match score {score.total.toFixed(2)}</strong>
         </p>
       </div>
 
@@ -150,6 +154,9 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
         </button>
         <button type="button" className="notsame" onClick={onNotSame} disabled={deciding || detail.status !== "open"}>
           Not same <kbd>N</kbd>
+        </button>
+        <button type="button" onClick={onToggleDeferred} disabled={deciding || detail.status !== "open"}>
+          {reviewingLater ? "Return to queue" : "Unsure"}
         </button>
         {deciding && (
           <span className="muted" role="status">

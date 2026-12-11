@@ -115,7 +115,8 @@ button.small { padding: 0.25rem 0.7rem; font-size: 0.9rem; }
 
 .review { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: 1rem; align-items: start; }
 .queue { position: sticky; top: 1rem; }
-.queue ol { list-style: none; margin: 0; padding: 0; max-height: 65vh; overflow: auto; }
+.queue-switch { margin-bottom: 0.6rem; color: var(--accent); border-color: var(--accent); }
+.queue ol { list-style: none; margin: 0; padding: 0; max-height: min(65vh, max(10rem, 100vh - 16rem)); overflow: auto; }
 .queue li + li { margin-top: 0.25rem; }
 .queue-item {
   width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
@@ -127,7 +128,8 @@ button.small { padding: 0.25rem 0.7rem; font-size: 0.9rem; }
 .q-names { display: flex; flex-direction: column; font-size: 0.9rem; min-width: 0; }
 .q-names span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; }
-.q-score { font-weight: 700; font-variant-numeric: tabular-nums; }
+.q-score { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.score-label { display: block; font-weight: 400; font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
 .q-score.strong { color: var(--green); }
 .keys { font-size: 0.8rem; margin-top: 0.75rem; }
 
@@ -274,4 +276,10 @@ main > *, .file, .file input, .report { min-width: 0; max-width: 100%; }
   .card .actions button { flex: 1; padding: 0.45rem 0.25rem; }
   .load-row { flex-direction: column; align-items: stretch; }
   .queue .keys { display: none; }
+}
+
+@media (max-width: 480px) {
+  .card .actions { gap: 0.35rem; }
+  .card .actions kbd { display: none; }
+  .card .actions button { font-size: 0.9rem; }
 }

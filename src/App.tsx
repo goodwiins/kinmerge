@@ -8,7 +8,7 @@ import { AcceptedPanel, ExportPanel, FlagsPanel, ResultsPanel, type GraphGain } 
 import { StatsBar } from "./ui/StatsBar";
 import { DEMO } from "./ui/demo";
 import { errorText, personLabel, plural } from "./ui/format";
-import { buildQueue, keyAction, loadPair, loadProblems, QUEUE_PAGE } from "./ui/logic";
+import { buildQueue, keyAction, loadPair, loadProblems, partitionQueue, QUEUE_PAGE, restoreDeferred } from "./ui/logic";
 
 interface Source {
   name: string;
@@ -58,6 +58,7 @@ export default function App({ client }: { client: KinMergeClient }) {
   const [seeded, setSeeded] = useState<number | null>(null);
   const [truth, setTruth] = useState<TruthPair[] | null>(null);
   const [queue, setQueue] = useState<Candidate[]>([]);
+  const [deferred, setDeferred] = useState(new Set<string>());
   const [queueLimit, setQueueLimit] = useState(QUEUE_PAGE);
   const [pinned, setPinned] = useState<Candidate[]>([]);
   const [accepted, setAccepted] = useState<Candidate[]>([]);
@@ -77,12 +78,23 @@ export default function App({ client }: { client: KinMergeClient }) {
   const [acceptedIds, setAcceptedIds] = useState<Set<string>>(new Set());
   const [guideOpen, setGuideOpen] = useState(true);
   const [scrollTick, setScrollTick] = useState(0);
+  const reviewRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   // Set synchronously when a decision starts, so a second key press that arrives
   // before React re-renders is still ignored.
   const busyRef = useRef(false);
 
-  const loaded = reports.length === 2 && Object.keys(problems).length === 0;
+  const loaded = stats !== null && reports.length === 2 && Object.keys(problems).length === 0;
+
+  // Selection determines the list, including when a demo or notice link
+  // jumps directly to a deferred pair.
+  const { ready, later } = partitionQueue(queue, deferred);
+  const reviewingLater = selectedId !== null && deferred.has(selectedId);
+  const visible = reviewingLater ? later : ready;
+  const current = visible.find((c) => c.id === selectedId);
+  const open = stats?.candidates.open ?? queue.length;
+  const selectedDetail = detail?.id === selectedId ? detail : null;
+  const cardReady = !detailLoading && selectedDetail?.status === "open";
 
   function clearTrees() {
     setReports([]);
@@ -90,6 +102,7 @@ export default function App({ client }: { client: KinMergeClient }) {
     setSeeded(null);
     setTruth(null);
     setQueue([]);
+    setDeferred(new Set());
     setQueueLimit(QUEUE_PAGE);
     setPinned([]);
     setAccepted([]);
@@ -113,7 +126,7 @@ export default function App({ client }: { client: KinMergeClient }) {
   /**
    * Reload what a decision can change: the top page of open candidates (not the
    * whole list), the counts, the accepted list and the flags (rejections can change them too).
-   * Returns the new queue, best first.
+   * Returns the ready pairs, best first.
    */
   async function refresh(opts: RefreshOptions = {}): Promise<Candidate[]> {
     const t = opts.t === undefined ? truth : opts.t;
@@ -125,6 +138,12 @@ export default function App({ client }: { client: KinMergeClient }) {
       client.candidates({ status: "accepted" }),
     ]);
     const q = buildQueue(top, opts.extras ?? [], opts.removed ?? []);
+    // Only a complete page proves that an absent pair has been removed.
+    // Otherwise check off-page IDs when opening Review later.
+    const keep = new Set(opts.t === undefined ? deferred : []); // A load replaces both trees.
+    for (const id of opts.removed ?? []) keep.delete(id);
+    const { ready, later } = partitionQueue(q, keep);
+    setDeferred(q.length === s.candidates.open ? new Set(later.map((c) => c.id)) : keep);
     setQueue(q);
     setStats(s);
     setFlags(f);
@@ -137,7 +156,7 @@ export default function App({ client }: { client: KinMergeClient }) {
       setGain({ truthTotal: truthSet.size, merged: trueDone.length, viaGraph: trueDone.filter((c) => c.source === "graph").length });
     } else setGain(null);
     setVersion((v) => v + 1);
-    return q;
+    return ready;
   }
 
   async function load(getSources: () => Promise<{ a: Source; b: Source; truth: TruthPair[] | null }>) {
@@ -207,9 +226,10 @@ export default function App({ client }: { client: KinMergeClient }) {
     loadDemo();
   }, []);
 
-  // After a load or a decision, bring the card column into view when its top is off-screen.
+  // On a narrow screen the queue sits above the card. Keep its controls
+  // within reach when the last ready pair leaves the page.
   useEffect(() => {
-    const el = mainRef.current;
+    const el = selectedId ? mainRef.current : reviewRef.current;
     if (!el || scrollTick === 0) return;
     const top = el.getBoundingClientRect().top;
     if (top < 0 || top > window.innerHeight * 0.5) {
@@ -248,11 +268,45 @@ export default function App({ client }: { client: KinMergeClient }) {
     };
   }, [selectedId, version, client]);
 
-  async function decide(same: boolean) {
-    const current = queue.find((c) => c.id === selectedId);
-    if (!current || busyRef.current || detailLoading || detail?.id !== current.id || detail.status !== "open") return;
+  function toggleDeferred() {
+    if (!current || busyRef.current || !cardReady) return;
+    const next = new Set(deferred);
+    if (reviewingLater) {
+      // Keep this card selected as it moves back into the ready list.
+      next.delete(current.id);
+    } else {
+      next.add(current.id);
+      const i = ready.indexOf(current);
+      setSelectedId(ready[i + 1]?.id ?? ready[i - 1]?.id ?? null);
+    }
+    setDeferred(next);
+    setScrollTick((n) => n + 1);
+  }
+
+  async function openLater(preferred?: string) {
+    if (busyRef.current) return;
     busyRef.current = true;
-    const index = queue.indexOf(current);
+    setDeciding(true);
+    setError(null);
+    try {
+      const result = await restoreDeferred(queue, deferred, (id) => client.candidate(id));
+      setQueue(result.queue);
+      setDeferred(result.deferred);
+      const { later, ready } = partitionQueue(result.queue, result.deferred);
+      const wanted = later.find((c) => c.id === preferred);
+      setSelectedId((wanted ?? later[0] ?? current ?? ready[0])?.id ?? null);
+      setScrollTick((n) => n + 1);
+      if (result.error) fail(result.error);
+    } finally {
+      busyRef.current = false;
+      setDeciding(false);
+    }
+  }
+
+  async function decide(same: boolean) {
+    if (!current || busyRef.current || !cardReady) return;
+    busyRef.current = true;
+    const index = reviewingLater ? 0 : ready.indexOf(current);
     const label = pairLabel(current);
     setDeciding(true);
     setError(null);
@@ -333,8 +387,14 @@ export default function App({ client }: { client: KinMergeClient }) {
     setDeciding(true);
     const limit = queueLimit + QUEUE_PAGE;
     try {
+      // Paging changes neither the graph nor a pending export.
+      const top = await client.candidates({ status: "open", limit });
+      const q = buildQueue(top, queue);
       setQueueLimit(limit);
-      await refresh({ extras: pinned, limit });
+      setQueue(q);
+      const { ready, later } = partitionQueue(q, deferred);
+      if (q.length === open) setDeferred(new Set(later.map((c) => c.id)));
+      if (!current) setSelectedId(ready[0]?.id ?? null);
     } catch (err) {
       fail(err);
     } finally {
@@ -344,10 +404,10 @@ export default function App({ client }: { client: KinMergeClient }) {
   }
 
   function move(step: number) {
-    if (queue.length === 0) return;
-    const i = queue.findIndex((c) => c.id === selectedId);
-    const next = Math.max(0, Math.min(queue.length - 1, (i < 0 ? 0 : i) + step));
-    setSelectedId(queue[next].id);
+    if (visible.length === 0 || busyRef.current) return;
+    const i = visible.findIndex((c) => c.id === selectedId);
+    const next = Math.max(0, Math.min(visible.length - 1, i + step));
+    setSelectedId(visible[next].id);
   }
 
   // Keyboard shortcuts. The ref always holds the latest handler.
@@ -390,10 +450,14 @@ export default function App({ client }: { client: KinMergeClient }) {
 
   const step = guideStep(acceptedIds);
   const target = GUIDE[step].target;
-  const canSelect = (id: string) => queue.some((c) => c.id === id);
+  const canSelect = (id: string) => deferred.has(id) || queue.some((c) => c.id === id);
 
   function selectPair(id: string) {
     if (busyRef.current || !canSelect(id)) return;
+    if (deferred.has(id) && (!reviewingLater || !later.some((c) => c.id === id))) {
+      void openLater(id);
+      return;
+    }
     setSelectedId(id);
     setScrollTick((n) => n + 1);
   }
@@ -453,10 +517,15 @@ export default function App({ client }: { client: KinMergeClient }) {
         {loaded && stats && <StatsBar stats={stats} graphTrue={gain?.viaGraph ?? null} />}
 
         {loaded && (
-          <div className="review">
+          <div className="review" ref={reviewRef}>
             <Queue
-              queue={queue}
-              total={stats?.candidates.open ?? queue.length}
+              queue={visible}
+              total={open}
+              more={Math.max(0, open - queue.length)}
+              deferredCount={deferred.size}
+              reviewingLater={reviewingLater}
+              onReviewLater={() => void openLater()}
+              onBack={() => setSelectedId(ready[0]?.id ?? null)}
               selectedId={selectedId}
               fresh={fresh}
               busy={deciding}
@@ -477,7 +546,7 @@ export default function App({ client }: { client: KinMergeClient }) {
               {notice && (
                 <NoticeView
                   notice={notice}
-                  suggestRichard={!!truth && !acceptedIds.has(DEMO.richard) && queue.some((c) => c.id === DEMO.richard)}
+                  suggestRichard={!!truth && !acceptedIds.has(DEMO.richard) && canSelect(DEMO.richard)}
                   busy={deciding}
                   onSelect={selectPair}
                   onUndo={(id, label) => void undoAccept(id, label)}
@@ -485,11 +554,13 @@ export default function App({ client }: { client: KinMergeClient }) {
                 />
               )}
               <CandidateCard
-                detail={detail}
-                loading={detailLoading}
+                detail={selectedDetail}
+                loading={detailLoading || (!!selectedId && !selectedDetail && !detailError)}
                 error={detailError}
-                deciding={deciding || detailLoading || detail?.id !== selectedId}
-                queueEmpty={queue.length === 0}
+                deciding={deciding || detailLoading}
+                queueEmpty={open === 0}
+                reviewingLater={reviewingLater}
+                onToggleDeferred={toggleDeferred}
                 onSame={() => void decide(true)}
                 onNotSame={() => void decide(false)}
               />
@@ -553,7 +624,7 @@ const GUIDE: Record<0 | 1 | 2 | 3, { text: ReactNode; target: string | null; but
   3: {
     text: (
       <>
-        <strong>Done.</strong> Review the relatives suggested by the graph. Keep going with{" "}
+        <strong>Demo steps complete.</strong> Review the relatives suggested by the graph. Keep going with{" "}
         <kbd>J</kbd>/<kbd>K</kbd> and <kbd>S</kbd>/<kbd>N</kbd>, open <em>Show Cypher</em> on any card, or check the
         Results and Export panels below.
       </>
@@ -629,8 +700,7 @@ function NoticeView({
               <p>
                 Merged <strong>{notice.label}</strong>. Unlocked{" "}
                 <strong>{plural(notice.result.newCandidates.length, "new candidate")}</strong> through relatives
-                {notice.result.rescored > 0 ? `, rescored ${plural(notice.result.rescored, "pair")}` : ""}. The best one
-                is open below.
+                {notice.result.rescored > 0 ? `, rescored ${plural(notice.result.rescored, "pair")}` : ""}.
               </p>
             ) : (
               <p>
@@ -662,7 +732,7 @@ function NoticeView({
                       <button type="button" className="link" onClick={() => onSelect(c.id)}>
                         {pairLabel(c)}
                       </button>{" "}
-                      <span className="muted">{Math.round(c.score.total * 100)}%</span>
+                      <span className="muted">Match score {c.score.total.toFixed(2)}</span>
                     </li>
                   ))}
                 {notice.result.newCandidates.length > MAX_UNLOCKED && (

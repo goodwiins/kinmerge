@@ -1,6 +1,7 @@
 // Pure helpers for App.tsx: keyboard gating, queue building, load checks.
 // They have no React or DOM imports so tests/rpc.test.ts can run them in Node.
 import type { Candidate, LoadReport, TreeId } from "../core/types";
+import { errorText } from "./format";
 
 /** How many open candidates the queue fetches and renders per page. */
 export const QUEUE_PAGE = 300;
@@ -72,6 +73,43 @@ export function buildQueue(top: Candidate[], extras: Candidate[] = [], removed: 
     byId.set(c.id, c);
   }
   return [...byId.values()].sort((x, y) => y.score.total - x.score.total || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+}
+
+/** Preserve the engine's order. Deferral never changes a candidate's status. */
+export function partitionQueue(queue: Candidate[], deferred: ReadonlySet<string>): { ready: Candidate[]; later: Candidate[] } {
+  const ready: Candidate[] = [];
+  const later: Candidate[] = [];
+  for (const c of queue) (deferred.has(c.id) ? later : ready).push(c);
+  return { ready, later };
+}
+
+/** A refresh may push an open pair below the page or remove its graph support. */
+export async function restoreDeferred(
+  queue: Candidate[],
+  deferred: ReadonlySet<string>,
+  fetchCandidate: (id: string) => Promise<Candidate>,
+) {
+  const onPage = new Set(queue.map((c) => c.id));
+  const keep = new Set(deferred);
+  const extras: Candidate[] = [];
+  let error: string | null = null;
+  for (const id of deferred) {
+    if (onPage.has(id)) continue;
+    try {
+      const c = await fetchCandidate(id);
+      if (c.status === "open") extras.push(c);
+      else keep.delete(id);
+    } catch (err) {
+      const message = errorText(err);
+      if (message === `unknown candidate ${id}`) keep.delete(id);
+      else {
+        // Keep the remaining IDs for a retry, including the one that failed.
+        error = message;
+        break;
+      }
+    }
+  }
+  return { queue: buildQueue(queue, extras), deferred: keep, error };
 }
 
 /** Per tree, a message when the file held no people. Empty when both are fine. */

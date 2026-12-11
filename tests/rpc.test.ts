@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Candidate, KinMergeEngine, LoadReport, PersonView, Stats, TreeId } from "../src/core/types";
 import { dispatch, ENGINE_METHODS, isEngineMethod } from "../src/worker-dispatch";
-import { buildQueue, charsetWarnings, keyAction, loadPair, loadProblems, MIN_CARD_MS, type KeyInput, type KeyState } from "../src/ui/logic";
+import {
+  buildQueue, charsetWarnings, keyAction, loadPair, loadProblems, MIN_CARD_MS,
+  partitionQueue, restoreDeferred, type KeyInput, type KeyState,
+} from "../src/ui/logic";
 
 const stats: Stats = {
   people: { A: 3, B: 4 },
@@ -194,6 +197,53 @@ const cand = (n: number, total: number, status: Candidate["status"] = "open"): C
   status,
   anchor: null,
   anchorLabel: null,
+});
+
+describe("deferred review", () => {
+  const a = cand(1, 0.9);
+  const b = cand(2, 0.8);
+
+  it("keeps ready and deferred pairs in queue order", () => {
+    expect(partitionQueue([a, b], new Set([a.id]))).toEqual({ ready: [b], later: [a] });
+    expect(partitionQueue([a, b], new Set())).toEqual({ ready: [a, b], later: [] });
+  });
+
+  it("handles an empty queue and an entirely deferred page", () => {
+    const deferred = new Set([b.id, a.id]);
+    expect(partitionQueue([], deferred)).toEqual({ ready: [], later: [] });
+    expect(partitionQueue([a, b], deferred)).toEqual({ ready: [], later: [a, b] });
+  });
+
+  it("restores only missing open pairs, dropping settled or deleted ones", async () => {
+    const settled = cand(3, 0.4, "accepted");
+    const deleted = cand(4, 0.5);
+    const ids = new Set([a.id, b.id, settled.id, deleted.id]);
+    const calls: string[] = [];
+    const result = await restoreDeferred([b], ids, async (id) => {
+      calls.push(id);
+      if (id === deleted.id) throw new Error(`unknown candidate ${id}`);
+      return id === a.id ? a : settled;
+    });
+    expect(calls).toEqual([a.id, settled.id, deleted.id]);
+    expect(result.queue).toEqual([a, b]);
+    expect(result.deferred).toEqual(new Set([a.id, b.id]));
+    expect(ids.size).toBe(4);
+  });
+
+  it("preserves an off-page deferral when a lookup fails temporarily", async () => {
+    const ids = new Set([a.id]);
+    const result = await restoreDeferred([b], ids, async () => { throw new Error("try again"); });
+    expect(result.deferred).toEqual(ids);
+    expect(result.queue).toEqual([b]);
+    expect(result.error).toBe("try again");
+    expect((await restoreDeferred(result.queue, result.deferred, async () => a)).queue).toEqual([a, b]);
+  });
+
+  it("never restores a removed pair from its deferred ID", () => {
+    const deferred = new Set([a.id]);
+    expect(partitionQueue(buildQueue([a, b], [], [a.id]), deferred)).toEqual({ ready: [b], later: [] });
+    expect(deferred.has(a.id)).toBe(true);
+  });
 });
 
 describe("queue building", () => {
