@@ -43,3 +43,20 @@ it("looks past the first queue page for tied alternatives", () => {
   expect(e.candidate("A:X|B:R0").tiedAlternatives).toHaveLength(300);
   expect(e.autoMerge("graph", 0.5, "conservative").accepted).toBe(0);
 });
+
+it("keeps relatives out of conservative attribute ranking", () => {
+  const a = household("Jones").replace("DATE 1908", "DATE 1908\n2 PLAC York, England");
+  const b = household("Taylor").replace("DATE 1908", "DATE 1908\n2 PLAC York, England");
+  const e = trees(a, b+"\n"+person("H2","1908","York, England"));
+  expect(e.autoMerge("attribute",0.5,"conservative").accepted).toBe(0);
+});
+
+it("does not mistake a missing town for a matching locality", () => {
+  const raw = person("A","1908","?, Yorkshire, England");
+  expect(trees(raw,raw).autoMerge("graph",0.5,"conservative").accepted).toBe(0);
+});
+
+it("provides the full competing IDs for ties on both endpoints", () => {
+  const e = trees([one,twins[0]].join("\n"),twins.join("\n"));
+  expect(e.candidate("A:X|B:Y").tiedAlternatives?.sort()).toEqual(["A:X|B:Z","A:Y|B:Y"]);
+});

@@ -69,7 +69,7 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
         <details className="warn-text">
           <summary>Same score for {detail.tiedAlternatives.length} other {detail.tiedAlternatives.length === 1 ? "record" : "records"}. Compare before deciding.</summary>
           <ul className="warnings">
-            {detail.tiedAlternatives.map(label => <li key={label}>{label}</li>)}
+            {detail.tiedAlternatives.map(id => <li key={id}>{detail.alternativeLabels?.[id] ?? id}</li>)}
           </ul>
         </details>
       )}

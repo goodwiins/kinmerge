@@ -523,7 +523,7 @@ export function scorePair(
 /** Conservative exact locality key. A country or a placeholder alone is too broad. */
 export function specificPlace(place: string | null): string | null {
   const parts = placeParts(place);
-  if (parts.length < 2 || !place?.split(",")[0].trim() ||
+  if (parts.length < 2 || !placeWordKey(place?.split(",")[0] ?? "") ||
       /^(unknown|unk|private|living|unspecified|not known|n a|none|missing)$/i.test(parts[0])) return null;
   return parts.join(",");
 }

@@ -168,6 +168,7 @@ export interface Evidence {
 
 export interface CandidateDetail extends Candidate {
   tiedAlternatives?: string[];
+  alternativeLabels?: Record<string, string>;
   left: Neighbourhood;
   right: Neighbourhood;
   evidence: Evidence[];

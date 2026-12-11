@@ -407,7 +407,7 @@ export function createEngine(db: Db): KinMergeEngine {
       }
       return {
         ...c,
-        tiedAlternatives: tiedAlternatives(db, c),
+        ...tiedAlternatives(db, c),
         left: neighbourhood(relRows, c.a.id, "B"),
         right: neighbourhood(relRows, c.b.id, "A"),
         evidence,
