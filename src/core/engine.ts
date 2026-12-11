@@ -110,6 +110,7 @@ export interface EvalWithUnknown extends EvalResult {
 }
 
 export function createEngine(db: Db): KinMergeEngine {
+  let limitedSearchPeople = 0;
   let reports: Partial<Record<TreeId, LoadReport>> = {};
   /** Flags by key; null until first asked for, then kept current by accept, reject and undo. */
   let flagCache: Map<string, Flag> | null = null;
@@ -343,6 +344,7 @@ export function createEngine(db: Db): KinMergeEngine {
       reports = {};
       undone.clear();
       reviewNeighbours.clear();
+      limitedSearchPeople = 0;
       flagCache = null;
     },
 
@@ -364,6 +366,7 @@ export function createEngine(db: Db): KinMergeEngine {
         }
       }
       flagCache = null;
+      limitedSearchPeople = 0;
       const counts = loadDoc(db, tree, doc);
       const report: LoadReport = { tree, fileName, ...counts, unsupported: doc.unsupported, warnings };
       reports[tree] = report;
@@ -371,7 +374,9 @@ export function createEngine(db: Db): KinMergeEngine {
     },
 
     seedCandidates: () => {
-      const n = inTransaction(db, () => seed(db));
+      const limited = new Set<string>();
+      const n = inTransaction(db, () => seed(db, limited));
+      limitedSearchPeople = limited.size;
       flagCache = null; // open candidates changed: "parents under review" may differ
       return n;
     },
@@ -433,7 +438,7 @@ export function createEngine(db: Db): KinMergeEngine {
         if (r.source === "graph") candidates.viaGraph += r.n as number;
       }
       const clusters = db.run("MATCH (p:Person) RETURN count(DISTINCT p.cid) AS n")[0].n as number;
-      return { people, candidates, clusters, flags: allFlags().length };
+      return { people, candidates, clusters, limitedSearchPeople, flags: allFlags().length };
     },
 
     exportGedcom: () => exportMerged(db, [reports.A, reports.B].filter((r): r is LoadReport => !!r)),

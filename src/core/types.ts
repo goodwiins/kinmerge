@@ -210,6 +210,7 @@ export interface AcceptResult {
 }
 
 export interface Stats {
+  limitedSearchPeople: number;
   people: { A: number; B: number };
   candidates: { open: number; accepted: number; rejected: number; viaGraph: number };
   clusters: number;

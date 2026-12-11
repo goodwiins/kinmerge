@@ -7,6 +7,7 @@ import {
 } from "../src/ui/logic";
 
 const stats: Stats = {
+  limitedSearchPeople: 0,
   people: { A: 3, B: 4 },
   candidates: { open: 2, accepted: 1, rejected: 0, viaGraph: 1 },
   clusters: 6,

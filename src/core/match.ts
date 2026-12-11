@@ -1,7 +1,8 @@
 // Candidate generation: name seeding, scoring, propagation from confirmed pairs
 // (PLAN.md "Matching" 1, 5). Relate does the graph work; score.ts does the arithmetic.
+import { largeBlock, type SeedPerson } from "./common-names";
 import { CHUNK, chunks, SWAPPED } from "./load";
-import { yearGap, yearRange, type YearBounds, pairContradictions, SCORE, scorePair, type ScorePerson, type ScoreRelative } from "./score";
+import { diedBefore, specificPlace, yearGap, yearRange, type YearBounds, pairContradictions, SCORE, scorePair, type ScorePerson, type ScoreRelative } from "./score";
 import type { Candidate, CandidateSource, CandidateStatus, Db, PersonView, Role, Row, ScoreBreakdown } from "./types";
 
 /** The person fields every query returns, as a map projection of `p`. */
@@ -69,7 +70,7 @@ export const label = (p: { given: string; surname: string; birthYear?: number | 
 
 /** The fields name seeding reads for every person. Blocking itself runs in seed(). */
 export const SEED_ROWS_CYPHER = `MATCH (p:Person)
-RETURN p.id AS id, p.tree AS tree, p.nk AS nk, p.sx AS sx, p.gx AS gx, p.by AS by, p.bd AS bd, p.sex AS sex, p.cid AS cid,
+RETURN p.id AS id, p.tree AS tree, p.nk AS nk, p.sx AS sx, p.gx AS gx, p.by AS by, p.bd AS bd, p.bp AS bp, p.dy AS dy, p.dd AS dd, p.sex AS sex, p.cid AS cid,
        p.given AS given`;
 
 /**
@@ -112,14 +113,14 @@ RETURN x.id AS anchorA, y.id AS anchorB, type(r1) AS relA, type(r2) AS relB, a.i
  * Pairing happens in propagate(), so the result is linear in family size.
  */
 export const PROPAGATE_CYPHER = `MATCH (x:Person {cid: $cid})-[:CHILD_IN]->(:Family)<-[s:SPOUSE_IN]-(r:Person)
-RETURN 'parent' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.gx AS gx, r.cid AS cid, r.given AS given
+RETURN 'parent' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.dy AS dy, r.dd AS dd, r.gx AS gx, r.cid AS cid, r.given AS given
 UNION ALL
 MATCH (x:Person {cid: $cid})-[:SPOUSE_IN]->(:Family)<-[s:SPOUSE_IN]-(r:Person)
 WHERE r.id <> x.id
-RETURN 'spouse' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.gx AS gx, r.cid AS cid, r.given AS given
+RETURN 'spouse' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.dy AS dy, r.dd AS dd, r.gx AS gx, r.cid AS cid, r.given AS given
 UNION ALL
 MATCH (x:Person {cid: $cid})-[:PARENT_OF]->(r:Person)
-RETURN 'child' AS role, x.tree AS side, null AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.gx AS gx, r.cid AS cid, r.given AS given`;
+RETURN 'child' AS role, x.tree AS side, null AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.dy AS dy, r.dd AS dd, r.gx AS gx, r.cid AS cid, r.given AS given`;
 
 const CANDIDATE_RETURN = `RETURN ${PERSON("a")} AS a, ${PERSON("b")} AS b, m {.*} AS m`;
 
@@ -394,11 +395,11 @@ function getMany(db: Db, pairs: { a: string; b: string }[]): Candidate[] {
 
 // ------------------------------------------------------------------- seeding --
 
-/** Seeding limits. A name key shared by more people than `bigBlock` needs known, close birth years. */
+/** Seeding limits. A name key shared by more people than `bigBlock` uses bounded date and place searches. */
 export const SEED = {
   /** Birth years within this many years, or unknown, may pair. */
   years: 2,
-  /** Above this many people (both trees) with one name key, unknown birth years no longer pair. */
+  /** Above this many people (both trees) with one name key, unknown dates require a specific matching place. */
   bigBlock: 400,
   /**
    * In a block above bigBlock, each record keeps at most this many partners from the other
@@ -407,18 +408,6 @@ export const SEED = {
    */
   perPerson: 5,
 } as const;
-
-interface SeedPerson {
-  id: string;
-  bounds: YearBounds | null;
-  by: number | null;
-  sex: string;
-  cid: string;
-  /** The given name as written, lower case, to prefer exact name matches in large blocks. */
-  given: string;
-  /** In this block only through a swapped key (given name read as surname); see nameKeys in load.ts. */
-  swapped?: boolean;
-}
 
 const sexOk = (a: string, b: string) => a === b || a === "U" || b === "U";
 
@@ -430,20 +419,20 @@ const sexOk = (a: string, b: string) => a === b || a === "U" || b === "U";
  * ±2 or unknown, compatible sex. The blocking runs in one pass over the
  * people, grouped by name key, so it is linear in the number of people per
  * key and not a self-join over all of them. A key shared by more than
- * SEED.bigBlock people (one-name studies, generated data) only pairs records
- * whose birth years are both known and close, and each record keeps at most
+ * SEED.bigBlock people (one-name studies, generated data) uses date windows or a specific place, and each record keeps at most
  * SEED.perPerson partners (same written given name first), so the number of
  * pairs stays linear in the block size.
  * Scoring and writing run in chunks. Returns the number of new open candidates.
  */
-export function seed(db: Db): number {
+export function seed(db: Db, limited = new Set<string>()): number {
   const blocks = new Map<string, { A: SeedPerson[]; B: SeedPerson[] }>();
   for (const r of db.run(SEED_ROWS_CYPHER)) {
     const keys = new Set<string>((r.nk as string[] | null) ?? [`${r.sx}|${r.gx}`]);
     const p: SeedPerson = {
       id: r.id as string,
       bounds: yearRange((r.by as number | null) ?? null, r.bd as string | null),
-      by: (r.by as number | null) ?? null,
+      death: yearRange((r.dy as number | null) ?? null, r.dd as string | null),
+      place: specificPlace(r.bp as string | null),
       sex: (r.sex as string) ?? "U",
       cid: r.cid as string,
       given: String(r.given ?? "").trim().toLowerCase(),
@@ -465,6 +454,9 @@ export function seed(db: Db): number {
   );
   const found = new Map<string, { a: string; b: string }>();
   const consider = (a: SeedPerson, b: SeedPerson) => {
+    // A widened birth window must not pair siblings when one certainly died
+    // before the other's birth. Leave missing birth years available for review.
+    if (a.bounds && b.bounds && (diedBefore(a.death, b.bounds) || diedBefore(b.death, a.bounds))) return;
     if (a.cid === b.cid || !sexOk(a.sex, b.sex) || (a.swapped && b.swapped)) return;
     const key = `${a.id}|${b.id}`;
     if (existing.has(key) || found.has(key)) return;
@@ -480,28 +472,7 @@ export function seed(db: Db): number {
       }
       continue;
     }
-    // Large block: sort B by birth year and take only the window around each A year.
-    // Inside the window keep the SEED.perPerson best partners: same written given name
-    // first, then the closest birth year.
-    const bs = B.filter((b) => b.by !== null).sort((x, y) => x.by! - y.by!);
-    for (const a of A) {
-      if (a.by === null) continue;
-      let lo = 0;
-      let hi = bs.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (bs[mid].by! < a.by - SEED.years) lo = mid + 1;
-        else hi = mid;
-      }
-      const window: { b: SeedPerson; rank: number }[] = [];
-      for (let i = lo; i < bs.length && bs[i].by! <= a.by + SEED.years; i++) {
-        const b = bs[i];
-        if (b.cid === a.cid || !sexOk(a.sex, b.sex) || (a.swapped && b.swapped)) continue;
-        window.push({ b, rank: (b.given === a.given ? 0 : 100) + Math.abs(b.by! - a.by) });
-      }
-      if (window.length > SEED.perPerson) window.sort((x, y) => x.rank - y.rank);
-      for (const { b } of window.slice(0, SEED.perPerson)) consider(a, b);
-    }
+    largeBlock(A, B, SEED.years, SEED.perPerson, limited, consider);
   }
   const pairs = [...found.values()];
   for (const part of chunks(pairs)) {
@@ -540,6 +511,7 @@ interface SideRow {
   id: string;
   sex: string;
   bounds: YearBounds | null;
+  death: YearBounds | null;
   gx: string | null;
   cid: string;
   /** The given name as written, lower case; an exact match ranks first in very large families. */
@@ -548,7 +520,7 @@ interface SideRow {
 
 /** Shared by discovery and revalidation of pairs that are already merged. */
 function compatible(a: SideRow, b: SideRow): boolean {
-  if (a.role !== b.role) return false;
+  if (a.role !== b.role || diedBefore(a.death, b.bounds) || diedBefore(b.death, a.bounds)) return false;
   if (a.role !== "child" && a.slot && b.slot) return a.slot === b.slot;
   // Allow a child's sex typo if the given names look alike.
   return sexOk(a.sex, b.sex) || (a.role === "child" && !!a.gx && a.gx === b.gx);
@@ -622,6 +594,7 @@ function propagationRows(db: Db, cid: string): SideRow[] {
     id: r.id as string,
     sex: (r.sex as string) ?? "U",
     bounds: yearRange((r.by as number | null) ?? null, r.bd as string | null),
+    death: yearRange((r.dy as number | null) ?? null, r.dd as string | null),
     gx: (r.gx as string | null) ?? null,
     cid: r.cid as string,
     given: String(r.given ?? "").trim().toLowerCase(),

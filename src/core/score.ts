@@ -335,6 +335,10 @@ export function attributeScore(a: ScorePerson, b: ScorePerson): { attr: number; 
   return { attr: round(attr), reasons };
 }
 
+export function diedBefore(death: YearBounds | null, birth: YearBounds | null): boolean {
+  return !!death && !!birth && death[1] + SCORE.lifespanSlack < birth[0];
+}
+
 /**
  * Direct contradictions between the two records themselves, as reasons (empty when none):
  * given names (every word, see compareGiven), generational suffix (Jr / Sr),
@@ -357,8 +361,6 @@ export function contradictions(a: ScorePerson, b: ScorePerson): string[] {
   const bDied = yearRange(b.dy, b.dd);
   if ((yearGap(aBorn, bBorn) ?? 0) > SCORE.yearGate) out.push(`birth years differ: ${a.bd ?? a.by} / ${b.bd ?? b.by}`);
   if ((yearGap(aDied, bDied) ?? 0) > SCORE.yearGate) out.push(`death years differ: ${a.dd ?? a.dy} / ${b.dd ?? b.dy}`);
-  const diedBefore = (d: [number, number] | null, bornLater: [number, number] | null) =>
-    d !== null && bornLater !== null && d[1] + SCORE.lifespanSlack < bornLater[0];
   if (diedBefore(aDied, bBorn)) out.push(`died ${a.dd ?? a.dy}, before the other was born (${b.bd ?? b.by})`);
   if (diedBefore(bDied, aBorn)) out.push(`died ${b.dd ?? b.dy}, before the other was born (${a.bd ?? a.by})`);
   // The shortest life the merged record could have: the earliest possible death
