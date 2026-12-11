@@ -589,7 +589,7 @@ export function rescoreAround(db: Db, ids: string[], skip: Set<string> = new Set
  * candidates for its relatives and rescore open candidates touching them.
  * Idempotent: a second call creates nothing and changes no score.
  */
-export function propagate(db: Db, cid: string, anchor: string): { created: Candidate[]; rescored: number } {
+export function propagate(db: Db, cid: string, anchor: string, restore?: ReadonlySet<string>): { created: Candidate[]; rescored: number } {
   const rows: SideRow[] = db.run(PROPAGATE_CYPHER, { cid }).map((r) => ({
     role: r.role as string,
     side: r.side as string,
@@ -617,7 +617,9 @@ export function propagate(db: Db, cid: string, anchor: string): { created: Candi
       if (!found.has(key)) found.set(key, { role, a: a.id, b: b.id, via: a.via });
     }
   }
-  const pairs = [...found.values()];
+  // Undo only restores displaced suggestions. It rescores the affected
+  // neighbourhood once after all alternative anchors have been checked.
+  const pairs = restore ? [...found.values()].filter((p) => restore.has(`${p.a}|${p.b}`)) : [...found.values()];
 
   // Existing edges and cluster settlement for the found pairs.
   const existing = new Set<string>();
@@ -664,6 +666,6 @@ export function propagate(db: Db, cid: string, anchor: string): { created: Candi
   const createdIds = new Set(toCreate.map((c) => `${c.a}|${c.b}`));
 
   // Rescore open candidates that touch any relative of the cluster.
-  const rescored = rescoreAround(db, relIds, createdIds);
+  const rescored = restore ? 0 : rescoreAround(db, relIds, createdIds);
   return { created: getMany(db, toCreate.map(({ a, b }) => ({ a, b }))), rescored };
 }

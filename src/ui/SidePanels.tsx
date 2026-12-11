@@ -102,8 +102,8 @@ export function ResultsPanel({ result, gain }: { result: EvalResult | null; gain
       )}
       <p className="muted">
         Benchmark from <span className="mono">docs/RESULTS.md</span> (10 held-out synthetic worlds, automatic merging at
-        score 0.5): name matching alone reaches recall 0.78; with graph propagation recall is 1.00 at precision 0.998,
-        and about 36 true pairs per world are found only through relatives.
+        score 0.5): name matching alone reaches recall 0.785. With graph propagation recall is 1.00 at precision 0.998,
+        and about 35 true pairs per world are found only through relatives.
       </p>
     </section>
   );
@@ -120,7 +120,7 @@ function download(text: string, fileName: string): void {
 
 const FILE_NAME = "kinmerge-merged.ged";
 
-export function ExportPanel({ client }: { client: KinMergeClient }) {
+export function ExportPanel({ client, locked }: { client: KinMergeClient; locked: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<ExportResult | null>(null);
@@ -148,7 +148,7 @@ export function ExportPanel({ client }: { client: KinMergeClient }) {
       <h2 id="export-title">Export</h2>
       <p className="muted">One GEDCOM file with confirmed duplicates merged.</p>
       {!pending && (
-        <button type="button" onClick={prepare} disabled={busy}>
+        <button type="button" onClick={prepare} disabled={busy || locked}>
           {busy ? "Preparing…" : "Export merged GEDCOM"}
         </button>
       )}
@@ -164,6 +164,7 @@ export function ExportPanel({ client }: { client: KinMergeClient }) {
             <button
               type="button"
               className="primary"
+              disabled={locked}
               onClick={() => {
                 download(pending.text, FILE_NAME);
                 setPending(null);

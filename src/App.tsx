@@ -32,10 +32,9 @@ const MAX_UNLOCKED = 8;
 
 /** 0: confirm Richard; 1: confirm Mary; 2: confirm George; 3: done. */
 function guideStep(accepted: Set<string>): 0 | 1 | 2 | 3 {
-  if (accepted.has(DEMO.george)) return 3;
-  if (accepted.has(DEMO.mary)) return 2;
-  if (accepted.has(DEMO.richard)) return 1;
-  return 0;
+  if (!accepted.has(DEMO.richard)) return 0;
+  if (!accepted.has(DEMO.mary)) return 1;
+  return accepted.has(DEMO.george) ? 3 : 2;
 }
 
 const pairLabel = (c: Candidate) => `${personLabel(c.a)} = ${personLabel(c.b)}`;
@@ -47,8 +46,6 @@ interface RefreshOptions {
   extras?: Candidate[];
   /** Ids decided since the last fetch; dropped from the queue. */
   removed?: string[];
-  /** Also refetch the full flag list (load, undo, or an accept that raised flags). */
-  flags?: boolean;
   /** How many open candidates to fetch; defaults to the current page size. */
   limit?: number;
 }
@@ -115,7 +112,7 @@ export default function App({ client }: { client: KinMergeClient }) {
 
   /**
    * Reload what a decision can change: the top page of open candidates (not the
-   * whole list), the counts, the accepted list and, when asked, the flags.
+   * whole list), the counts, the accepted list and the flags (rejections can change them too).
    * Returns the new queue, best first.
    */
   async function refresh(opts: RefreshOptions = {}): Promise<Candidate[]> {
@@ -123,14 +120,14 @@ export default function App({ client }: { client: KinMergeClient }) {
     const [top, s, f, ev, done] = await Promise.all([
       client.candidates({ status: "open", limit: opts.limit ?? queueLimit }),
       client.stats(),
-      opts.flags ? client.flags() : Promise.resolve(null),
+      client.flags(),
       t ? client.evaluate(t) : Promise.resolve(null),
       client.candidates({ status: "accepted" }),
     ]);
     const q = buildQueue(top, opts.extras ?? [], opts.removed ?? []);
     setQueue(q);
     setStats(s);
-    if (f) setFlags(f);
+    setFlags(f);
     setEvalResult(ev);
     setAccepted(done);
     setAcceptedIds(new Set(done.map((c) => c.id)));
@@ -146,6 +143,13 @@ export default function App({ client }: { client: KinMergeClient }) {
   async function load(getSources: () => Promise<{ a: Source; b: Source; truth: TruthPair[] | null }>) {
     if (busyRef.current) return;
     busyRef.current = true;
+    if (
+      stats && (stats.candidates.accepted || stats.candidates.rejected) &&
+      !window.confirm("Replace both trees and clear your decisions? Export first if you want to keep the merged tree.")
+    ) {
+      busyRef.current = false;
+      return;
+    }
     setLoading(true);
     setError(null);
     clearTrees();
@@ -165,7 +169,7 @@ export default function App({ client }: { client: KinMergeClient }) {
       setReports([ra, rb]);
       setSeeded(n);
       setTruth(src.truth);
-      const q = await refresh({ t: src.truth, flags: true, limit: QUEUE_PAGE });
+      const q = await refresh({ t: src.truth, limit: QUEUE_PAGE });
       // Demo: open on Richard Baker, the pair whose confirmation shows the cascade.
       const start = src.truth ? q.find((c) => c.id === DEMO.richard) : undefined;
       setSelectedId((start ?? q[0])?.id ?? null);
@@ -208,13 +212,17 @@ export default function App({ client }: { client: KinMergeClient }) {
     const el = mainRef.current;
     if (!el || scrollTick === 0) return;
     const top = el.getBoundingClientRect().top;
-    if (top < 0 || top > window.innerHeight * 0.5) el.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (top < 0 || top > window.innerHeight * 0.5) {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "start", behavior: reduced ? "instant" : "smooth" });
+    }
   }, [scrollTick]);
 
   // Fetch the selected candidate's detail; refetch after every refresh.
   useEffect(() => {
     if (!selectedId) {
       setDetail(null);
+      setDetailLoading(false);
       setDetailError(null);
       return;
     }
@@ -242,7 +250,7 @@ export default function App({ client }: { client: KinMergeClient }) {
 
   async function decide(same: boolean) {
     const current = queue.find((c) => c.id === selectedId);
-    if (!current || busyRef.current) return;
+    if (!current || busyRef.current || detailLoading || detail?.id !== current.id || detail.status !== "open") return;
     busyRef.current = true;
     const index = queue.indexOf(current);
     const label = pairLabel(current);
@@ -258,7 +266,7 @@ export default function App({ client }: { client: KinMergeClient }) {
         setNotice({ kind: "accepted", id: current.id, label, result });
         setFresh((prev) => new Set([...prev, ...result.newCandidates.map((c) => c.id)]));
         setPinned(result.newCandidates);
-        const q = await refresh({ extras: result.newCandidates, removed: [current.id], flags: result.flags.length > 0 });
+        const q = await refresh({ extras: result.newCandidates, removed: [current.id] });
         // Follow the cascade: open the best candidate this merge unlocked. In the guided
         // demo, after Mary go on to her son George.
         const inQueue = (id: string) => q.find((c) => c.id === id);
@@ -270,6 +278,8 @@ export default function App({ client }: { client: KinMergeClient }) {
         setSelectedId((guided ?? unlocked ?? q[Math.min(index, q.length - 1)])?.id ?? null);
       } else {
         await client.reject(current.id);
+        // A pinned snapshot can otherwise resurrect a rejected pair on the next refresh.
+        setPinned(pinned.filter((c) => c.id !== current.id));
         setNotice({ kind: "rejected", id: current.id, label });
         const q = await refresh({ extras: pinned, removed: [current.id] });
         setSelectedId(q[Math.min(index, q.length - 1)]?.id ?? null);
@@ -305,8 +315,8 @@ export default function App({ client }: { client: KinMergeClient }) {
         (c): Candidate[] => [c],
         (): Candidate[] => [],
       );
-      setPinned([]);
-      const q = await refresh({ extras: back, flags: true });
+      setPinned(back);
+      const q = await refresh({ extras: back });
       setSelectedId(q.find((c) => c.id === id)?.id ?? q[0]?.id ?? null);
       setScrollTick((n) => n + 1);
     } catch (err) {
@@ -378,16 +388,31 @@ export default function App({ client }: { client: KinMergeClient }) {
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
+  const step = guideStep(acceptedIds);
+  const target = GUIDE[step].target;
+  const canSelect = (id: string) => queue.some((c) => c.id === id);
+
+  function selectPair(id: string) {
+    if (busyRef.current || !canSelect(id)) return;
+    setSelectedId(id);
+    setScrollTick((n) => n + 1);
+  }
+
   return (
     <div className="app">
       <header className="site-head">
-        <h1>KinMerge</h1>
-        <p className="tagline">One confirmed ancestor unlocks the tree.</p>
-        <p className="muted">Runs entirely in your browser on Relate. Nothing is uploaded.</p>
+        <h1><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+          <path d="M7 8v4q0 6 11 6t11-6V8M18 18v10" fill="none" stroke="currentColor" strokeWidth="3"/>
+          <circle cx="7" cy="7" r="5" fill="var(--accent)"/><circle cx="29" cy="7" r="5" fill="var(--green)"/>
+          <circle cx="18" cy="28" r="6" fill="currentColor"/>
+        </svg>KinMerge</h1>
+        <p className="tagline">Merge two family trees, one match at a time.</p>
+        <p className="muted">Your files stay in this tab. Powered by Relate.</p>
       </header>
 
       <main>
         <LoadPanel
+          key={loading ? "loading" : "ready"}
           busy={loading}
           reports={reports}
           problems={problems}
@@ -435,15 +460,17 @@ export default function App({ client }: { client: KinMergeClient }) {
               selectedId={selectedId}
               fresh={fresh}
               busy={deciding}
-              onSelect={setSelectedId}
+              onSelect={selectPair}
               onShowMore={() => void showMore()}
             />
             <div className="review-main" ref={mainRef}>
               {truth && guideOpen && (
                 <GuideBanner
-                  step={guideStep(acceptedIds)}
+                  step={step}
+                  available={!target || canSelect(target)}
+                  showCousin={step < 2 && canSelect(DEMO.cousin)}
                   selectedId={selectedId}
-                  onSelect={setSelectedId}
+                  onSelect={selectPair}
                   onClose={() => setGuideOpen(false)}
                 />
               )}
@@ -452,7 +479,7 @@ export default function App({ client }: { client: KinMergeClient }) {
                   notice={notice}
                   suggestRichard={!!truth && !acceptedIds.has(DEMO.richard) && queue.some((c) => c.id === DEMO.richard)}
                   busy={deciding}
-                  onSelect={setSelectedId}
+                  onSelect={selectPair}
                   onUndo={(id, label) => void undoAccept(id, label)}
                   onClose={() => setNotice(null)}
                 />
@@ -461,7 +488,7 @@ export default function App({ client }: { client: KinMergeClient }) {
                 detail={detail}
                 loading={detailLoading}
                 error={detailError}
-                deciding={deciding}
+                deciding={deciding || detailLoading || detail?.id !== selectedId}
                 queueEmpty={queue.length === 0}
                 onSame={() => void decide(true)}
                 onNotSame={() => void decide(false)}
@@ -479,7 +506,7 @@ export default function App({ client }: { client: KinMergeClient }) {
               onUndo={(c) => void undoAccept(c.id, pairLabel(c))}
             />
             {truth && <ResultsPanel result={evalResult} gain={gain} />}
-            <ExportPanel client={client} />
+            <ExportPanel key={version} client={client} locked={deciding || loading} />
           </div>
         )}
       </main>
@@ -526,7 +553,7 @@ const GUIDE: Record<0 | 1 | 2 | 3, { text: ReactNode; target: string | null; but
   3: {
     text: (
       <>
-        <strong>Done.</strong> Each confirmed person unlocked relatives that name matching missed. Keep going with{" "}
+        <strong>Done.</strong> Review the relatives suggested by the graph. Keep going with{" "}
         <kbd>J</kbd>/<kbd>K</kbd> and <kbd>S</kbd>/<kbd>N</kbd>, open <em>Show Cypher</em> on any card, or check the
         Results and Export panels below.
       </>
@@ -538,11 +565,15 @@ const GUIDE: Record<0 | 1 | 2 | 3, { text: ReactNode; target: string | null; but
 
 function GuideBanner({
   step,
+  available,
+  showCousin,
   selectedId,
   onSelect,
   onClose,
 }: {
   step: 0 | 1 | 2 | 3;
+  available: boolean;
+  showCousin: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -551,11 +582,20 @@ function GuideBanner({
   return (
     <div className="notice guide" role="note">
       <div>
-        <p>{g.text}</p>
-        {g.target && g.button && g.target !== selectedId && (
+        {!available ? (
+          <p>The next demo pair is no longer open. Continue reviewing or reload the demo to restart.</p>
+        ) : g.target && selectedId !== g.target ? (
+          <p>{selectedId === DEMO.cousin
+            ? "These cousins share a name and birth year. Compare their death years and the evidence below."
+            : "Demo paused. Return to the suggested pair to continue."}</p>
+        ) : <p>{g.text}</p>}
+        {available && g.target && g.button && g.target !== selectedId && (
           <button type="button" className="primary small" onClick={() => onSelect(g.target!)}>
             {g.button}
           </button>
+        )}
+        {available && showCousin && selectedId === g.target && (
+          <button type="button" className="small" onClick={() => onSelect(DEMO.cousin)}>Compare the cousins</button>
         )}
       </div>
       <button type="button" className="close" onClick={onClose} aria-label="Close guided demo">

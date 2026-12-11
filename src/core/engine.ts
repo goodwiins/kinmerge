@@ -285,8 +285,25 @@ export function createEngine(db: Db): KinMergeEngine {
         "MATCH (:Person {id: $a})-[m:MAYBE_SAME]->(:Person {id: $b}) SET m.status = $status, m.auto = null, m.autoReason = null",
         { a: c.a.id, b: c.b.id, status: reopen ? "open" : "rejected" },
       );
-      // Graph candidates this merge unlocked and nobody decided on yet.
+      // A graph candidate stores only its first anchor. Another confirmed
+      // relative may still justify it, e.g. a child's other parent.
+      const alternatives = db.run(
+        `MATCH (a:Person)-[m:MAYBE_SAME {status: 'open', source: 'graph'}]->(b:Person)
+         WHERE m.anchor = $id
+         MATCH (a)-[:PARENT_OF|SPOUSE_OF]-(x:Person)-[:SAME_AS]->(y:Person)-[:PARENT_OF|SPOUSE_OF]-(b)
+         RETURN DISTINCT a.id AS a, b.id AS b, x.id AS x, y.id AS y, x.cid AS cid`,
+        { id },
+      );
       db.run("MATCH ()-[m:MAYBE_SAME {status: 'open', source: 'graph'}]->() WHERE m.anchor = $id DELETE m", { id });
+      const restore = new Map<string, { cid: string; pairs: Set<string> }>();
+      for (const r of alternatives) {
+        const anchor = `${r.x}|${r.y}`;
+        const group = restore.get(anchor) ?? { cid: r.cid as string, pairs: new Set<string>() };
+        group.pairs.add(`${r.a}|${r.b}`);
+        restore.set(anchor, group);
+      }
+      // Reapply the same role, score and family-size gates as the original match.
+      for (const [anchor, { cid, pairs }] of restore) propagate(db, cid, anchor, pairs);
       // Reopen what this merge rejected automatically; re-reject what another merge still blocks.
       const reopened = db.run(
         `MATCH (a:Person)-[m:MAYBE_SAME {status: 'rejected'}]->(b:Person) WHERE m.auto = $id

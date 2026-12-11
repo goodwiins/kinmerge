@@ -14,7 +14,7 @@ const demo = (f: string) => readFileSync(new URL(`../public/demo/${f}`, import.m
 const RICHARD = DEMO.richard; // Richard Baker (1857-1913), both trees
 const MARY = DEMO.mary; // his wife, Mary Holt = Mary Baker
 const GEORGE = DEMO.george; // George Baker (1894-1939), both trees
-const COUSIN_TRAPS = ["A:I65|B:I1024", "A:I72|B:I1075"]; // the two George Bakers born 1894, crossed
+const COUSIN_TRAPS = [DEMO.cousin, "A:I72|B:I1075"]; // the two George Bakers born 1894, crossed
 
 describe("demo story (seed 1)", () => {
   let engine: KinMergeEngine;
@@ -54,6 +54,7 @@ describe("demo story (seed 1)", () => {
 
   it("accepting Richard Baker unlocks his wife under her married name", () => {
     expect(first.ok).toBe(true);
+    expect(first.rescored).toBe(10);
     // The app opens the best unlocked candidate next: Mary must be the top one.
     const best = [...first.newCandidates].sort((x, y) => y.score.total - x.score.total)[0];
     expect(best.id).toBe(MARY);
@@ -87,5 +88,8 @@ describe("demo story (seed 1)", () => {
     const wife = r.newCandidates.find((c) => c.id === DEMO.margaret)!;
     expect(`${wife.a.given} ${wife.a.surname} = ${wife.b.given} ${wife.b.surname}`).toBe("Margaret Taylor = Margaret Baker");
     for (const id of COUSIN_TRAPS) expect(engine.candidate(id).status).toBe("rejected");
+    const output = engine.exportGedcom();
+    expect(output.text.match(/^0 @.+@ INDI$/gm)).toHaveLength(485);
+    expect(output.warnings).toEqual([expect.stringContaining("Richard Baker")]);
   });
 });

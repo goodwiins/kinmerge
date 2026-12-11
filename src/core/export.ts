@@ -120,8 +120,9 @@ type Merged = Omit<GIndi, "xref" | "famc" | "fams" | "famcPedi">;
  */
 function mergePeople(members: Rec[]): { person: Merged; conflicts: string[] } {
   const named = primaryRecord(members);
-  // A name made more complete by another record keeps the TYPE of the name it replaces.
-  const mainType = named.ntype ?? members.find((m) => m !== named && nameWords(named).length > nameWords(m).length && m.ntype !== null)?.ntype ?? null;
+  // A fuller spelling can inherit a TYPE from the shorter form of the same name.
+  // Word count alone would transfer "married" from Mary Baker to Mary Ann Holt.
+  let mainType = named.ntype;
   const ordered = [named, ...members.filter((m) => m !== named)];
   const firstOf = <T>(get: (m: Rec) => T | null): T | null => ordered.map(get).find((v) => v !== null && v !== "") ?? null;
 
@@ -131,7 +132,11 @@ function mergePeople(members: Rec[]): { person: Merged; conflicts: string[] } {
     const names = [...(m === named ? [] : [{ given: m.given, surname: m.surname, type: m.ntype }]), ...m.alts];
     for (const n of names) {
       const k = nameKey(n);
-      if (k === mainKey || !fullName(n)) continue;
+      if (!fullName(n)) continue;
+      if (k === mainKey) {
+        mainType ??= n.type;
+        continue;
+      }
       const old = alt.get(k);
       if (old) {
         if (old.type === null && n.type !== null) alt.set(k, { ...old, type: n.type });
@@ -140,6 +145,8 @@ function mergePeople(members: Rec[]): { person: Merged; conflicts: string[] } {
       alt.set(k, { given: n.given, surname: n.surname, type: n.type });
     }
   }
+
+  mainType ??= members.find((m) => m.ntype && fullName(m) && extendsName(named, m))?.ntype ?? null;
 
   const births: FactValue<number>[] = members.map((m) => ({ value: m.by, tree: m.tree, raw: m.bd }));
   const deaths: FactValue<number>[] = members.map((m) => ({ value: m.dy, tree: m.tree, raw: m.dd }));

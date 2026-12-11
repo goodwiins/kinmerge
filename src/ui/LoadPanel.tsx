@@ -28,11 +28,11 @@ export function LoadPanel({ busy, reports, problems, seeded, onDemo, onFiles }: 
       <span className="muted">or your own GEDCOM files:</span>
       <label className="file">
         Tree A
-        <input type="file" accept=".ged,.GED" onChange={(e) => setFileA(e.target.files?.[0] ?? null)} disabled={busy} />
+        <input type="file" accept=".ged,.GED,.gedcom,.GEDCOM" onChange={(e) => setFileA(e.target.files?.[0] ?? null)} disabled={busy} />
       </label>
       <label className="file">
         Tree B
-        <input type="file" accept=".ged,.GED" onChange={(e) => setFileB(e.target.files?.[0] ?? null)} disabled={busy} />
+        <input type="file" accept=".ged,.GED,.gedcom,.GEDCOM" onChange={(e) => setFileB(e.target.files?.[0] ?? null)} disabled={busy} />
       </label>
       <button type="button" onClick={() => fileA && fileB && onFiles(fileA, fileB)} disabled={busy || !fileA || !fileB}>
         Load files
@@ -84,7 +84,7 @@ export function LoadPanel({ busy, reports, problems, seeded, onDemo, onFiles }: 
 
   return (
     <section className="panel" aria-labelledby="load-title">
-      <h2 id="load-title">1. Load two trees</h2>
+      <h2 id="load-title">Load two trees</h2>
       {controls}
       {busy && (
         <p className="status" role="status">
