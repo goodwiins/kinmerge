@@ -353,6 +353,12 @@ export function exportMerged(db: Db, reports: LoadReport[]): ExportResult {
   });
 
   const warnings: string[] = [];
+  for (const r of db.run(
+    "MATCH (a:Person)-[:MAYBE_SAME {status: 'accepted', needsReview: true}]->(b:Person) RETURN a.cid AS cid",
+  )) {
+    const names = clusters.get(r.cid as string)!.map((p) => label(p) || p.id);
+    warnings.push(`Review after undo — ${names.join(" = ")}. No independently confirmed relative still supports this merge.`);
+  }
   for (const rep of reports) {
     for (const [tag, n] of Object.entries(rep.unsupported)) {
       warnings.push(`Dropped ${n} unsupported ${tag} line${n === 1 ? "" : "s"} from tree ${rep.tree} (${rep.fileName})`);

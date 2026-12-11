@@ -34,7 +34,7 @@ export function AcceptedPanel({
   onUndo: (c: Candidate) => void;
 }) {
   const [limit, setLimit] = useState(QUEUE_PAGE);
-  const shown = accepted.slice(0, limit);
+  const shown = [...accepted].sort((a, b) => Number(!!b.needsReview) - Number(!!a.needsReview)).slice(0, limit);
   return (
     <section className="panel" aria-labelledby="accepted-title">
       <h2 id="accepted-title">Accepted ({accepted.length})</h2>
@@ -47,6 +47,11 @@ export function AcceptedPanel({
               <span className="acc-names">
                 {personLabel(c.a)} = {personLabel(c.b)}
                 {c.source === "graph" && <span className="badge graph">graph</span>}
+                {c.needsReview && (
+                  <span>
+                    <span className="badge warn">Review after undo</span> No independently confirmed relative still supports this merge.
+                  </span>
+                )}
               </span>
               <button type="button" className="small" onClick={() => onUndo(c)} disabled={busy}>
                 Undo

@@ -80,7 +80,8 @@ MATCH (p:Person {id: pid})-[r:PARENT_OF|SPOUSE_OF]-(q:Person)
 OPTIONAL MATCH (q)-[s:SPOUSE_IN]->(:Family)<-[:CHILD_IN]-(p)
 WITH pid, p, r, q, collect(s.role) AS slots
 MATCH (o:Person {cid: q.cid})
-RETURN pid,
+OPTIONAL MATCH (q)-[m:MAYBE_SAME {needsReview: true}]-(:Person)
+RETURN pid, m.needsReview AS needsReview,
   CASE WHEN type(r) = 'SPOUSE_OF' THEN 'spouse' WHEN startNode(r) = p THEN 'child' ELSE 'parent' END AS rel,
   CASE WHEN size(slots) > 0 THEN slots[0] ELSE null END AS slot,
   ${PERSON("q")} AS q,
@@ -89,7 +90,8 @@ RETURN pid,
 /** Relatives of a and b that are already confirmed as one person. */
 export const CONFIRMED_CYPHER = `MATCH (a:Person {id: $a})-[ra:PARENT_OF|SPOUSE_OF]-(x:Person)
 MATCH (b:Person {id: $b})-[rb:PARENT_OF|SPOUSE_OF]-(y:Person)
-WHERE x.cid = y.cid
+MATCH (x)-[m:MAYBE_SAME {status: 'accepted'}]->(y)
+WHERE x.cid = y.cid AND m.needsReview IS NULL AND $needsReview = false
 RETURN type(ra) AS rel, x.id AS aRelative, y.id AS bRelative, x.given + ' ' + x.surname AS name`;
 
 /** The confirmed pair that unlocked a graph candidate and how both records hang off it. */
@@ -138,7 +140,11 @@ export function relativeFromRow(r: Row): RelativeRow {
     role =
       slot === "HUSB" ? "father" : slot === "WIFE" ? "mother" : q.sex === "M" ? "father" : q.sex === "F" ? "mother" : "parent";
   }
-  return { of: r.pid as string, role, person: toView(q), cidTrees: r.cidTrees as string[] };
+  // A merge under review still exists, but cannot count as a confirmation
+  // (or a confirmed conflict) when scoring its relatives.
+  const person = toView(q);
+  const cidTrees = r.needsReview ? [person.tree] : r.cidTrees as string[];
+  return { of: r.pid as string, role, person, cidTrees };
 }
 
 export function fetchRelatives(db: Db, ids: string[]): RelativeRow[] {
@@ -180,20 +186,26 @@ const asScoreRelative = (r: RelativeRow): ScoreRelative => ({
     bp: r.person.birthPlace,
     dy: r.person.deathYear,
     dp: r.person.deathPlace,
-    cid: r.person.cid,
+    cid: r.cidTrees.length === 1 ? r.person.id : r.person.cid,
     nsfx: r.person.nameSuffix ?? null,
   }),
   role: r.role,
   cidTrees: r.cidTrees,
 });
 
+interface ScoredPair {
+  a: string;
+  b: string;
+  needsReview?: boolean;
+}
+
 /**
  * Score many pairs. People and relatives are fetched in chunks of at most
  * CHUNK ids, so no query result grows with the total number of pairs.
  */
-export function scorePairs(db: Db, pairs: { a: string; b: string }[]): Map<string, ScoreBreakdown> {
+export function scorePairs(db: Db, pairs: ScoredPair[]): Map<string, ScoreBreakdown> {
   const out = new Map<string, ScoreBreakdown>();
-  let group: { a: string; b: string }[] = [];
+  let group: ScoredPair[] = [];
   let ids = new Set<string>();
   const flush = () => {
     if (group.length === 0) return;
@@ -205,11 +217,17 @@ export function scorePairs(db: Db, pairs: { a: string; b: string }[]): Map<strin
       l.push(asScoreRelative(r));
       rels.set(r.of, l);
     }
-    for (const { a, b } of group) {
+    // A pair under review has no compatible confirmed relatives. The
+    // records can still look alike independently of any merge decisions.
+    const context = (id: string, review?: boolean) => {
+      const relatives = rels.get(id) ?? [];
+      return review ? relatives.map((r) => ({ ...r, cid: r.id, cidTrees: [r.tree] })) : relatives;
+    };
+    for (const { a, b, needsReview } of group) {
       const pa = people.get(a);
       const pb = people.get(b);
       if (!pa || !pb) continue;
-      out.set(`${a}|${b}`, scorePair(toScorePerson(pa), toScorePerson(pb), rels.get(a) ?? [], rels.get(b) ?? []));
+      out.set(`${a}|${b}`, scorePair(toScorePerson(pa), toScorePerson(pb), context(a, needsReview), context(b, needsReview)));
     }
     group = [];
     ids = new Set();
@@ -295,6 +313,7 @@ export function rowToCandidate(r: Row): Candidate {
     status: m.status as CandidateStatus,
     anchor: (m.anchor as string | null) ?? null,
     anchorLabel: (m.anchorLabel as string | null) ?? null,
+    ...(m.needsReview ? { needsReview: true } : {}),
   };
 }
 
@@ -522,18 +541,17 @@ interface SideRow {
   given: string;
 }
 
+/** Shared by discovery and revalidation of pairs that are already merged. */
+function compatible(a: SideRow, b: SideRow): boolean {
+  if (a.role !== b.role) return false;
+  if (a.role !== "child" && a.slot && b.slot) return a.slot === b.slot;
+  // Allow a child's sex typo if the given names look alike.
+  return sexOk(a.sex, b.sex) || (a.role === "child" && !!a.gx && a.gx === b.gx);
+}
+
 /** Pair the A and B relatives of one role; the output stays linear even for huge families. */
-function pairRelatives(role: string, as: SideRow[], bs: SideRow[]): { a: SideRow; b: SideRow }[] {
-  const fits = (a: SideRow, b: SideRow) => {
-    if (a.cid === b.cid) return false;
-    // Parents and spouses: same family role (HUSB with HUSB, WIFE with WIFE).
-    if (role !== "child" && a.slot && b.slot) return a.slot === b.slot;
-    // Children of a confirmed parent: a sex typo in one tree must not hide the
-    // pair, so a sex conflict is allowed when the given names look alike; the
-    // score then lowers it and keeps it below 'strong'.
-    if (sexOk(a.sex, b.sex)) return true;
-    return role === "child" && !!a.gx && a.gx === b.gx;
-  };
+function pairRelatives(as: SideRow[], bs: SideRow[]): { a: SideRow; b: SideRow }[] {
+  const fits = (a: SideRow, b: SideRow) => a.cid !== b.cid && compatible(a, b);
   const out: { a: SideRow; b: SideRow }[] = [];
   if (as.length * bs.length <= PROPAGATE.allPairs) {
     for (const a of as) for (const b of bs) if (fits(a, b)) out.push({ a, b });
@@ -557,17 +575,23 @@ function pairRelatives(role: string, as: SideRow[], bs: SideRow[]): { a: SideRow
   return out;
 }
 
-/** Open candidates (a, b, score) that touch any of these person ids. */
-function openTouching(db: Db, ids: string[]): { a: string; b: string; old: number }[] {
-  const seen = new Map<string, { a: string; b: string; old: number }>();
+/** Open candidates that touch any of these person ids. */
+function openTouching(db: Db, ids: string[]) {
+  const seen = new Map<string, { a: string; b: string; old: number; anchor: string | null; source: CandidateSource }>();
   for (const part of chunks(ids)) {
     for (const r of db.run(
       `UNWIND $ids AS pid
        MATCH (x:Person {id: pid}) MATCH (x)-[m:MAYBE_SAME {status: 'open'}]-(:Person)
-       RETURN startNode(m).id AS a, endNode(m).id AS b, m.score AS score`,
+       RETURN startNode(m).id AS a, endNode(m).id AS b, m.score AS score, m.anchor AS anchor, m.source AS source`,
       { ids: part },
     )) {
-      seen.set(`${r.a}|${r.b}`, { a: r.a as string, b: r.b as string, old: r.score as number });
+      seen.set(`${r.a}|${r.b}`, {
+        a: r.a as string,
+        b: r.b as string,
+        old: r.score as number,
+        anchor: r.anchor as string | null,
+        source: r.source as CandidateSource,
+      });
     }
   }
   return [...seen.values()];
@@ -584,13 +608,8 @@ export function rescoreAround(db: Db, ids: string[], skip: Set<string> = new Set
   return changed.length;
 }
 
-/**
- * After cluster `cid` was confirmed by `anchor` (a candidate id), create graph
- * candidates for its relatives and rescore open candidates touching them.
- * Idempotent: a second call creates nothing and changes no score.
- */
-export function propagate(db: Db, cid: string, anchor: string, restore?: ReadonlySet<string>): { created: Candidate[]; rescored: number } {
-  const rows: SideRow[] = db.run(PROPAGATE_CYPHER, { cid }).map((r) => ({
+function propagationRows(db: Db, cid: string): SideRow[] {
+  return db.run(PROPAGATE_CYPHER, { cid }).map((r) => ({
     role: r.role as string,
     side: r.side as string,
     slot: (r.slot as string | null) ?? null,
@@ -602,6 +621,15 @@ export function propagate(db: Db, cid: string, anchor: string, restore?: Readonl
     cid: r.cid as string,
     given: String(r.given ?? "").trim().toLowerCase(),
   }));
+}
+
+/**
+ * After cluster `cid` was confirmed by `anchor` (a candidate id), create graph
+ * candidates for its relatives and rescore open candidates touching them.
+ * Idempotent: a second call creates nothing and changes no score.
+ */
+export function propagate(db: Db, cid: string, anchor: string, restore?: ReadonlySet<string>): { created: Candidate[]; rescored: number } {
+  const rows = propagationRows(db, cid);
   const relIds = [...new Set(rows.map((r) => r.id))];
 
   // Pair per role, A side with B side. A relative reached through two families counts once per role.
@@ -612,7 +640,7 @@ export function propagate(db: Db, cid: string, anchor: string, restore?: Readonl
       for (const r of rows) if (r.role === role && r.side === t) m.set(`${r.id}|${r.slot}`, r);
       return [...m.values()];
     };
-    for (const { a, b } of pairRelatives(role, side("A"), side("B"))) {
+    for (const { a, b } of pairRelatives(side("A"), side("B"))) {
       const key = `${a.id}|${b.id}`;
       if (!found.has(key)) found.set(key, { role, a: a.id, b: b.id, via: a.via });
     }
@@ -668,4 +696,122 @@ export function propagate(db: Db, cid: string, anchor: string, restore?: Readonl
   // Rescore open candidates that touch any relative of the cluster.
   const rescored = restore ? 0 : rescoreAround(db, relIds, createdIds);
   return { created: getMany(db, toCreate.map(({ a, b }) => ({ a, b }))), rescored };
+}
+
+function relativeIds(db: Db, ids: string[]): Set<string> {
+  const relatives = new Set<string>();
+  for (const part of chunks(ids)) {
+    for (const r of db.run(
+      `UNWIND $ids AS pid MATCH (x:Person {id: pid})-[:PARENT_OF|SPOUSE_OF]-(r:Person)
+       RETURN DISTINCT r.id AS id`,
+      { ids: part },
+    )) relatives.add(r.id as string);
+  }
+  return relatives;
+}
+
+// Recompute reasons even when the displayed score stays capped at 1.
+function refreshScores(db: Db, pairs: ScoredPair[]) {
+  const scores = scorePairs(db, pairs);
+  updateScores(db, pairs.map((p) => ({ ...p, score: scores.get(`${p.a}|${p.b}`)! })));
+}
+
+/**
+ * Walk out from all accepted name matches one layer at a time. Only a pair
+ * reached in an earlier layer can support another pair, so a family cannot
+ * confirm itself in a circle. Accepted pairs need compatible roles, not the
+ * score and size gates used when proposing a new pair.
+ */
+export function revalidateGraph(db: Db) {
+  const accepted = listCandidates(db, { status: "accepted" });
+  const byCluster = new Map(accepted.map((c) => [c.a.cid, c]));
+  let layer = accepted.filter((c) => c.source === "name");
+  const supported = new Set(layer.map((c) => c.id));
+  const anchors = new Map<string, { anchor: string; anchorLabel: string }>();
+  while (layer.length && supported.size < accepted.length) {
+    const next = new Set<Candidate>();
+    for (const root of layer) {
+      const rows = propagationRows(db, root.a.cid);
+      const left = new Map<string, SideRow[]>();
+      for (const r of rows) {
+        if (r.side !== "A") continue;
+        const relatives = left.get(r.cid) ?? [];
+        relatives.push(r);
+        left.set(r.cid, relatives);
+      }
+      for (const r of rows) {
+        const pair = byCluster.get(r.cid);
+        if (r.side !== "B" || !pair || supported.has(pair.id)) continue;
+        if (next.has(pair) && pair.anchor !== root.id) continue;
+        if (!left.get(r.cid)?.some((a) => compatible(a, r))) continue;
+        next.add(pair);
+        anchors.set(pair.id, { anchor: root.id, anchorLabel: `${ROLE_WORD[r.role]} of confirmed ${label(root.a)}` });
+      }
+    }
+    layer = [...next];
+    for (const c of layer) supported.add(c.id);
+  }
+
+  const restored: Candidate[] = [];
+  const changes = [];
+  for (const c of accepted) {
+    if (c.source !== "graph") continue;
+    const evidence = anchors.get(c.id);
+    const anchor = evidence?.anchor ?? null;
+    const anchorLabel = evidence?.anchorLabel ?? null;
+    if (c.needsReview && evidence) restored.push(c);
+    if (c.anchor === anchor && c.anchorLabel === anchorLabel && !!c.needsReview === !evidence) continue;
+    changes.push({ a: c.a.id, b: c.b.id, anchor, anchorLabel, needsReview: evidence ? null : true });
+  }
+  for (const rows of chunks(changes)) {
+    db.run(
+      `UNWIND $rows AS r
+       MATCH (:Person {id: r.a})-[m:MAYBE_SAME]->(:Person {id: r.b})
+       SET m.anchor = r.anchor, m.anchorLabel = r.anchorLabel, m.needsReview = r.needsReview`,
+      { rows },
+    );
+  }
+  refreshScores(db, accepted.map((c) => ({ a: c.a.id, b: c.b.id, needsReview: !supported.has(c.id) })));
+  const unsupported = accepted.filter((c) => !supported.has(c.id));
+  const neighbours = relativeIds(db, unsupported.flatMap((c) => [c.a.id, c.b.id]));
+  return { supported, restored, neighbours };
+}
+
+/** Recheck open suggestions, including auto-rejections reopened by this undo. */
+export function refreshOpen(
+  db: Db,
+  check: ReturnType<typeof revalidateGraph>,
+  split: Candidate,
+  reopened: string[],
+) {
+  const ids = [split.a.id, split.b.id];
+  const affected = new Set([...ids, ...relativeIds(db, ids), ...check.neighbours, ...reopened]);
+  const displaced: { a: string; b: string }[] = [];
+  const keep: { a: string; b: string }[] = [];
+  for (const { a, b, source, anchor } of openTouching(db, [...affected])) {
+    if (source === "graph" && (!anchor || !check.supported.has(anchor))) displaced.push({ a, b });
+    else keep.push({ a, b });
+  }
+  const restore = new Map<string, { cid: string; pairs: Set<string> }>();
+  for (const rows of chunks(displaced)) {
+    const alternatives = db.run(
+      `UNWIND $rows AS r
+       MATCH (a:Person {id: r.a})-[:PARENT_OF|SPOUSE_OF]-(x:Person)-[:SAME_AS]->(y:Person)-[:PARENT_OF|SPOUSE_OF]-(b:Person {id: r.b})
+       RETURN DISTINCT a.id AS a, b.id AS b, x.id AS x, y.id AS y, x.cid AS cid`,
+      { rows },
+    );
+    for (const r of alternatives) {
+      const anchor = `${r.x}|${r.y}`;
+      if (!check.supported.has(anchor)) continue;
+      const group = restore.get(anchor) ?? { cid: r.cid as string, pairs: new Set<string>() };
+      group.pairs.add(`${r.a}|${r.b}`);
+      restore.set(anchor, group);
+    }
+    db.run(
+      `UNWIND $rows AS r MATCH (:Person {id: r.a})-[m:MAYBE_SAME {status: 'open'}]->(:Person {id: r.b}) DELETE m`,
+      { rows },
+    );
+  }
+  for (const [anchor, { cid, pairs }] of restore) propagate(db, cid, anchor, pairs);
+  refreshScores(db, keep);
 }

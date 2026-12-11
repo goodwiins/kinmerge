@@ -137,12 +137,15 @@ export interface Candidate {
   a: PersonView; // always tree A
   b: PersonView; // always tree B
   score: ScoreBreakdown;
+  /** How this pair was first discovered, even if its evidence changes. */
   source: CandidateSource;
   status: CandidateStatus;
-  /** For source 'graph': the confirmed pair that unlocked it, `${aId}|${bId}`. */
+  /** Currently supporting confirmed pair, if any. */
   anchor: string | null;
   /** Short label of the anchor, e.g. "child of confirmed John Miller (1820)". */
   anchorLabel: string | null;
+  /** An accepted graph match has lost independent support after undo. */
+  needsReview?: boolean;
 }
 
 export type Role = "father" | "mother" | "parent" | "spouse" | "child";
