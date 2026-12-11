@@ -9,6 +9,9 @@ interface Props {
   error: string | null;
   deciding: boolean;
   queueEmpty: boolean;
+  limited: boolean;
+  reviewingLater: boolean;
+  onToggleDeferred: () => void;
   onSame: () => void;
   onNotSame: () => void;
 }
@@ -21,9 +24,9 @@ const FIELDS: Field[] = [
   ["Suffix", (p) => p.nameSuffix || null],
   ["Other names", (p) => (p.altNames && p.altNames.length > 0 ? p.altNames.join("; ") : null)],
   ["Sex", (p) => (p.sex === "U" ? null : p.sex)],
-  ["Born", (p) => p.birthYear],
+  ["Born", (p) => p.birthDate ?? p.birthYear],
   ["Birth place", (p) => p.birthPlace],
-  ["Died", (p) => p.deathYear],
+  ["Died", (p) => p.deathDate ?? p.deathYear],
   ["Death place", (p) => p.deathPlace],
 ];
 
@@ -33,7 +36,9 @@ function norm(v: string | number | null): string {
   return v === null ? "" : String(v).trim().toLowerCase();
 }
 
-export function CandidateCard({ detail, loading, error, deciding, queueEmpty, onSame, onNotSame }: Props) {
+export function CandidateCard({
+  detail, loading, error, deciding, queueEmpty, limited, reviewingLater, onToggleDeferred, onSame, onNotSame,
+}: Props) {
   if (error) {
     return (
       <section className="panel card" aria-live="polite">
@@ -47,8 +52,9 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
         <p className="muted">{loading
             ? "Loading candidate…"
             : queueEmpty
-              ? "Nothing left to review. Export the merged tree below."
-              : "Select a candidate from the queue."}</p>
+              ? limited ? "Some records had limited searches. Check the load report before exporting."
+                : "Nothing left to review. Export the merged tree below."
+              : "Open Review later in the queue to revisit deferred pairs."}</p>
       </section>
     );
   }
@@ -65,6 +71,14 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
         )}
       </header>
 
+      {!!detail.tiedAlternatives?.length && (
+        <details className="warn-text">
+          <summary>Same score for {detail.tiedAlternatives.length} other {detail.tiedAlternatives.length === 1 ? "record" : "records"}. Compare before deciding.</summary>
+          <ul className="warnings">
+            {detail.tiedAlternatives.map(id => <li key={id}>{detail.alternativeLabels?.[id] ?? id}</li>)}
+          </ul>
+        </details>
+      )}
       <table className="compare">
         <thead>
           <tr>
@@ -99,9 +113,9 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
           className="scorebar"
           role="meter"
           aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(score.total * 100)}
-          aria-label="Total match score"
+          aria-valuemax={1}
+          aria-valuenow={score.total}
+          aria-label="Match score"
         >
           <div className={score.total >= 0.85 ? "fill strong" : "fill"} style={{ width: pct(score.total) }} />
           <span className="tick" style={{ left: "50%" }} title="Suggest threshold" />
@@ -110,7 +124,7 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
         <p className="score-nums">
           <span>attributes {score.attr.toFixed(2)}</span>
           <span>context {signed(score.ctx)}</span>
-          <strong>total {pct(score.total)}</strong>
+          <strong>Match score {score.total.toFixed(2)}</strong>
         </p>
       </div>
 
@@ -142,6 +156,9 @@ export function CandidateCard({ detail, loading, error, deciding, queueEmpty, on
         </button>
         <button type="button" className="notsame" onClick={onNotSame} disabled={deciding || detail.status !== "open"}>
           Not same <kbd>N</kbd>
+        </button>
+        <button type="button" onClick={onToggleDeferred} disabled={deciding || detail.status !== "open"}>
+          {reviewingLater ? "Return to queue" : "Unsure"}
         </button>
         {deciding && (
           <span className="muted" role="status">

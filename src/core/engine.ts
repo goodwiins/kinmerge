@@ -1,3 +1,4 @@
+import { conservativePolicy, tiedAlternatives } from "./policy";
 // The KinMerge engine: every KinMergeEngine method, on a Relate Db.
 import { ancestorPath, computeFlags, flagKey, newlyRefused, refusalReason } from "./checks";
 import { inTransaction } from "./db";
@@ -13,7 +14,8 @@ import {
   propagate,
   recordContradictions,
   relativeFromRow,
-  rescoreAround,
+  revalidateGraph,
+  refreshOpen,
   resolveId,
   seed,
   splitId,
@@ -108,9 +110,16 @@ export interface EvalWithUnknown extends EvalResult {
 }
 
 export function createEngine(db: Db): KinMergeEngine {
+  let limitedSearch = new Set<string>();
+  // Name reseeding does not repeat the family searches made during confirmation.
+  const limitedRelatives = new Set<string>();
   let reports: Partial<Record<TreeId, LoadReport>> = {};
   /** Flags by key; null until first asked for, then kept current by accept, reject and undo. */
   let flagCache: Map<string, Flag> | null = null;
+  // Only reaccepting a split pair or confirming a relative of a pending
+  // review can restore support. Update these caches only after commit.
+  const undone = new Set<string>();
+  let reviewNeighbours = new Set<string>();
   ensureIndexes(db);
 
   /** Bring the flag cache up to date after a change to these clusters (no-op while there is no cache). */
@@ -154,6 +163,7 @@ export function createEngine(db: Db): KinMergeEngine {
       ),
     );
     const touched = new Set([c.a.cid, c.b.cid]);
+    const limited = new Set<string>();
     const result = inTransaction(db, () => {
       db.run(
         `MATCH (a:Person {id: $a}), (b:Person {id: $b})
@@ -161,9 +171,13 @@ export function createEngine(db: Db): KinMergeEngine {
         { a: c.a.id, b: c.b.id },
       );
       db.run("MATCH (m:Person {cid: $old}) SET m.cid = $cid", { old: c.b.cid, cid });
+      const anchor = c.anchor && resolveId(db, c.anchor);
+      const depth = anchor ? db.run(
+        "MATCH (:Person {id: $a})-[m:MAYBE_SAME]->(:Person {id: $b}) RETURN m.depth + 1 AS depth", anchor,
+      )[0].depth : 0;
       db.run(
-        "MATCH (:Person {id: $a})-[m:MAYBE_SAME]->(:Person {id: $b}) SET m.status = 'accepted', m.auto = null, m.autoReason = null",
-        { a: c.a.id, b: c.b.id },
+        "MATCH (:Person {id: $a})-[m:MAYBE_SAME]->(:Person {id: $b}) SET m.status = 'accepted', m.auto = null, m.autoReason = null, m.depth = $depth",
+        { a: c.a.id, b: c.b.id, depth },
       );
       // Other open candidates of a or b can no longer be accepted (one record per tree per person).
       // The accepted id is kept on the edge so undo() can reopen exactly these.
@@ -196,9 +210,35 @@ export function createEngine(db: Db): KinMergeEngine {
         );
         for (const x of cidsOf([r.a, r.b])) touched.add(x);
       }
-      return withPropagation ? propagate(db, cid, id) : { created: [], rescored: 0 };
+      const recheck = undone.has(id) || reviewNeighbours.has(c.a.id) || (c.source === "graph" && c.status !== "open");
+      const check = recheck ? revalidateGraph(db) : null;
+      const result = { created: [] as Candidate[], rescored: 0, neighbours: check?.neighbours ?? reviewNeighbours };
+      if (withPropagation && (!check || check.supported.has(id))) {
+        for (const anchor of [c, ...(check?.restored ?? [])]) {
+          const propagated = propagate(db, anchor.a.cid, anchor.id);
+          for (const pid of propagated.limited) limited.add(pid);
+          result.created.push(...propagated.created);
+          result.rescored += propagated.rescored;
+        }
+      }
+      return result;
     });
-    // Only the touched clusters are checked again; the old B cluster id is dropped from the cache.
+    // Publish only after the transaction commits. The conservative policy
+    // reads this same set again before making its next decision.
+    for (const pid of limited) {
+      limitedRelatives.add(pid);
+      limitedSearch.add(pid);
+    }
+    undone.delete(id);
+    reviewNeighbours = result.neighbours;
+    // A restored anchor can reopen a parent suggestion far from this merge,
+    // clearing a cached two-parents flag for any of those parents' children.
+    if (flagCache) {
+      for (const pair of result.created) {
+        touched.add(pair.a.cid);
+        touched.add(pair.b.cid);
+      }
+    }
     touched.add(cid);
     const fresh = refreshFlags([...touched]);
     const flags = fresh.filter((f) => f.cids.includes(cid) && !before.has(flagKey(f)));
@@ -256,8 +296,7 @@ export function createEngine(db: Db): KinMergeEngine {
     if (!c) return { ok: false, error: `unknown candidate ${id}` };
     if (c.status !== "accepted") return { ok: false, error: `${id} is ${c.status}, not accepted; only an accepted merge can be undone` };
     const oldCid = c.a.cid;
-    const touched = new Set<string>([oldCid]);
-    inTransaction(db, () => {
+    reviewNeighbours = inTransaction(db, () => {
       db.run("MATCH (:Person {id: $a})-[s:SAME_AS]-(:Person {id: $b}) DELETE s", { a: c.a.id, b: c.b.id });
       // Split the cluster: records still joined by other SAME_AS edges stay together.
       const members = db.run("MATCH (p:Person {cid: $cid}) RETURN p.id AS id, p.tree AS tree", { cid: oldCid });
@@ -277,26 +316,21 @@ export function createEngine(db: Db): KinMergeEngine {
       for (const ids of groups.values()) {
         // The cluster id is a member's own id, tree A first, as after loading.
         const cid = ids.includes(oldCid) ? oldCid : [...ids].sort()[0];
-        touched.add(cid);
         for (const x of ids) rows.push({ id: x, cid });
       }
       db.run("UNWIND $rows AS r MATCH (p:Person {id: r.id}) SET p.cid = r.cid", { rows });
       db.run(
-        "MATCH (:Person {id: $a})-[m:MAYBE_SAME]->(:Person {id: $b}) SET m.status = $status, m.auto = null, m.autoReason = null",
+        "MATCH (:Person {id: $a})-[m:MAYBE_SAME]->(:Person {id: $b}) SET m.status = $status, m.auto = null, m.autoReason = null, m.needsReview = null",
         { a: c.a.id, b: c.b.id, status: reopen ? "open" : "rejected" },
       );
-      // Graph candidates this merge unlocked and nobody decided on yet.
-      db.run("MATCH ()-[m:MAYBE_SAME {status: 'open', source: 'graph'}]->() WHERE m.anchor = $id DELETE m", { id });
       // Reopen what this merge rejected automatically; re-reject what another merge still blocks.
       const reopened = db.run(
         `MATCH (a:Person)-[m:MAYBE_SAME {status: 'rejected'}]->(b:Person) WHERE m.auto = $id
          SET m.status = 'open', m.auto = null, m.autoReason = null
-         RETURN a.id AS a, b.id AS b, a.cid AS ca, b.cid AS cb`,
+         RETURN a.id AS a, b.id AS b`,
         { id },
       );
       for (const r of reopened) {
-        touched.add(r.ca as string);
-        touched.add(r.cb as string);
         const reason = refusalReason(db, r.a as string, r.b as string);
         if (!reason) continue;
         db.run(
@@ -305,19 +339,12 @@ export function createEngine(db: Db): KinMergeEngine {
           { a: r.a, b: r.b, blocker: blockerOf(r.a as string, r.b as string) ?? "unknown", reason },
         );
       }
-      // Scores that counted the split pair as confirmed relatives.
-      const near = db
-        .run("UNWIND $ids AS pid MATCH (x:Person {id: pid}) MATCH (x)-[:PARENT_OF|SPOUSE_OF]-(r:Person) RETURN DISTINCT r.id AS id", {
-          ids: [c.a.id, c.b.id],
-        })
-        .map((r) => r.id as string);
-      rescoreAround(db, [...near, c.a.id, c.b.id]);
+      const check = revalidateGraph(db);
+      refreshOpen(db, check, c, reopened.flatMap((r) => [r.a as string, r.b as string]));
+      return check.neighbours;
     });
-    if (flagCache) {
-      // Flags of the merged cluster are recomputed for each part.
-      for (const [k, f] of flagCache) if (f.cids.includes(oldCid)) flagCache.delete(k);
-      refreshFlags([...touched]);
-    }
+    undone.add(id);
+    flagCache = null; // Suggestions can change beyond the split cluster.
     return { ok: true };
   }
 
@@ -336,6 +363,10 @@ export function createEngine(db: Db): KinMergeEngine {
     reset() {
       db.clear();
       reports = {};
+      undone.clear();
+      reviewNeighbours.clear();
+      limitedSearch.clear();
+      limitedRelatives.clear();
       flagCache = null;
     },
 
@@ -346,6 +377,8 @@ export function createEngine(db: Db): KinMergeEngine {
       if (present > 0) {
         // Replacing a tree: every merge and rejection is dropped, for both trees, and the user is told.
         const dropped = removeTree(db, tree);
+        undone.clear();
+        reviewNeighbours.clear();
         if (dropped.accepted + dropped.rejected > 0) {
           warnings.unshift(
             `Tree ${tree} was already loaded and has been replaced. All earlier decisions were cleared for both trees ` +
@@ -355,6 +388,8 @@ export function createEngine(db: Db): KinMergeEngine {
         }
       }
       flagCache = null;
+      limitedSearch.clear();
+      limitedRelatives.clear();
       const counts = loadDoc(db, tree, doc);
       const report: LoadReport = { tree, fileName, ...counts, unsupported: doc.unsupported, warnings };
       reports[tree] = report;
@@ -362,7 +397,10 @@ export function createEngine(db: Db): KinMergeEngine {
     },
 
     seedCandidates: () => {
-      const n = inTransaction(db, () => seed(db));
+      const limited = new Set<string>();
+      const n = inTransaction(db, () => seed(db, limited));
+      for (const id of limitedRelatives) limited.add(id);
+      limitedSearch = limited;
       flagCache = null; // open candidates changed: "parents under review" may differ
       return n;
     },
@@ -398,6 +436,7 @@ export function createEngine(db: Db): KinMergeEngine {
       }
       return {
         ...c,
+        ...tiedAlternatives(db, c),
         left: neighbourhood(relRows, c.a.id, "B"),
         right: neighbourhood(relRows, c.b.id, "A"),
         evidence,
@@ -423,7 +462,7 @@ export function createEngine(db: Db): KinMergeEngine {
         if (r.source === "graph") candidates.viaGraph += r.n as number;
       }
       const clusters = db.run("MATCH (p:Person) RETURN count(DISTINCT p.cid) AS n")[0].n as number;
-      return { people, candidates, clusters, flags: allFlags().length };
+      return { people, candidates, clusters, limitedSearchPeople: limitedSearch.size, flags: allFlags().length };
     },
 
     exportGedcom: () => exportMerged(db, [reports.A, reports.B].filter((r): r is LoadReport => !!r)),
@@ -457,8 +496,8 @@ export function createEngine(db: Db): KinMergeEngine {
       const fp = merged.size - tp;
       const fn = truthSet.size - tp;
       return {
-        precision: merged.size === 0 ? 1 : tp / merged.size,
-        recall: truthSet.size === 0 ? 1 : tp / truthSet.size,
+        precision: merged.size === 0 ? null : tp / merged.size,
+        recall: truthSet.size === 0 ? null : tp / truthSet.size,
         truePositives: tp,
         falsePositives: fp,
         falseNegatives: fn,
@@ -466,8 +505,19 @@ export function createEngine(db: Db): KinMergeEngine {
       };
     },
 
-    autoMerge(mode, threshold) {
+    autoMerge(mode, threshold, policy = "legacy") {
       let accepted = 0;
+      if (policy === "conservative") {
+        const { eligible, trusted } = conservativePolicy(db, mode, limitedSearch);
+        for (;;) {
+          const next = eligible(threshold).find(({ a, b }) => accept(`${a}|${b}`, mode === "graph").ok);
+          if (!next) break;
+          if (mode === "graph") trusted.set(next.a, next.b);
+          accepted++;
+        }
+        flagCache = null;
+        return { accepted };
+      }
       if (mode === "attribute") {
         // Name candidates only, scored once, no propagation: the name-only baseline.
         const list = listCandidates(db, { status: "open" }).filter(

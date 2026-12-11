@@ -97,6 +97,8 @@ export interface PersonView {
   surname: string;
   sex: "M" | "F" | "U";
   birthYear: number | null;
+  birthDate?: string;
+  deathDate?: string;
   birthPlace: string | null;
   deathYear: number | null;
   deathPlace: string | null;
@@ -137,12 +139,15 @@ export interface Candidate {
   a: PersonView; // always tree A
   b: PersonView; // always tree B
   score: ScoreBreakdown;
+  /** How this pair was first discovered, even if its evidence changes. */
   source: CandidateSource;
   status: CandidateStatus;
-  /** For source 'graph': the confirmed pair that unlocked it, `${aId}|${bId}`. */
+  /** Currently supporting confirmed pair, if any. */
   anchor: string | null;
   /** Short label of the anchor, e.g. "child of confirmed John Miller (1820)". */
   anchorLabel: string | null;
+  /** An accepted graph match has lost independent support after undo. */
+  needsReview?: boolean;
 }
 
 export type Role = "father" | "mother" | "parent" | "spouse" | "child";
@@ -162,6 +167,8 @@ export interface Evidence {
 }
 
 export interface CandidateDetail extends Candidate {
+  tiedAlternatives?: string[];
+  alternativeLabels?: Record<string, string>;
   left: Neighbourhood;
   right: Neighbourhood;
   evidence: Evidence[];
@@ -203,6 +210,7 @@ export interface AcceptResult {
 }
 
 export interface Stats {
+  limitedSearchPeople: number;
   people: { A: number; B: number };
   candidates: { open: number; accepted: number; rejected: number; viaGraph: number };
   clusters: number;
@@ -217,9 +225,9 @@ export interface TruthPair {
 
 export interface EvalResult {
   /** Over accepted pairs. */
-  precision: number;
+  precision: number | null;
   /** Accepted true pairs / all true pairs (blocking misses count as misses). */
-  recall: number;
+  recall: number | null;
   truePositives: number;
   falsePositives: number;
   falseNegatives: number;
@@ -261,7 +269,7 @@ export interface KinMergeEngine {
    * 'graph': repeatedly accept the best open candidate >= threshold, which
    * propagates, until none is left.
    */
-  autoMerge(mode: "attribute" | "graph", threshold: number): { accepted: number };
+  autoMerge(mode: "attribute" | "graph", threshold: number, policy?: "legacy" | "conservative"): { accepted: number };
   /** Read-only Cypher for "Show Cypher" re-runs. Rejects writes. */
   query(cypher: string, params?: Params): Row[];
 }

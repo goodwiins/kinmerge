@@ -9,11 +9,12 @@ interface Props {
   /** Per tree, why the file cannot be used (for example it holds no people). */
   problems: Partial<Record<TreeId, string>>;
   seeded: number | null;
+  limited: number;
   onDemo: () => void;
   onFiles: (a: File, b: File) => void;
 }
 
-export function LoadPanel({ busy, reports, problems, seeded, onDemo, onFiles }: Props) {
+export function LoadPanel({ busy, reports, problems, seeded, limited, onDemo, onFiles }: Props) {
   const [fileA, setFileA] = useState<File | null>(null);
   const [fileB, setFileB] = useState<File | null>(null);
 
@@ -28,11 +29,11 @@ export function LoadPanel({ busy, reports, problems, seeded, onDemo, onFiles }: 
       <span className="muted">or your own GEDCOM files:</span>
       <label className="file">
         Tree A
-        <input type="file" accept=".ged,.GED" onChange={(e) => setFileA(e.target.files?.[0] ?? null)} disabled={busy} />
+        <input type="file" accept=".ged,.GED,.gedcom,.GEDCOM" onChange={(e) => setFileA(e.target.files?.[0] ?? null)} disabled={busy} />
       </label>
       <label className="file">
         Tree B
-        <input type="file" accept=".ged,.GED" onChange={(e) => setFileB(e.target.files?.[0] ?? null)} disabled={busy} />
+        <input type="file" accept=".ged,.GED,.gedcom,.GEDCOM" onChange={(e) => setFileB(e.target.files?.[0] ?? null)} disabled={busy} />
       </label>
       <button type="button" onClick={() => fileA && fileB && onFiles(fileA, fileB)} disabled={busy || !fileA || !fileB}>
         Load files
@@ -59,6 +60,12 @@ export function LoadPanel({ busy, reports, problems, seeded, onDemo, onFiles }: 
             </>
           )}
         </p>
+        {limited > 0 && (
+          <p className="load-warn warn-text" role="status">
+            Searches were limited for {plural(limited, "person", "people")} in large name or family groups.
+            Add birth dates or a town and region to the source files, or confirm relatives to find more pairs.
+          </p>
+        )}
         {warningCount > 0 && (
           <p className="load-warn" role="status">
             <span className="badge warn">{plural(warningCount, "load warning")}</span>{" "}
@@ -84,7 +91,7 @@ export function LoadPanel({ busy, reports, problems, seeded, onDemo, onFiles }: 
 
   return (
     <section className="panel" aria-labelledby="load-title">
-      <h2 id="load-title">1. Load two trees</h2>
+      <h2 id="load-title">Load two trees</h2>
       {controls}
       {busy && (
         <p className="status" role="status">

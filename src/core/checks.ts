@@ -1,6 +1,6 @@
 // Pre-accept refusals and post-accept review flags (PLAN.md "Matching" 6).
 import { chunks } from "./load";
-import { SCORE } from "./score";
+import { SCORE, yearGap, yearRange } from "./score";
 import type { Db, Flag, FlagKind, Row } from "./types";
 
 /**
@@ -174,6 +174,18 @@ export function distinctValues<T>(values: FactValue<T>[], key: (v: T) => string 
 export const describeValues = <T>(list: { value: T; trees: string[] }[]): string =>
   list.map((d) => `${d.value} (tree ${d.trees.join(", ")})`).join(" / ");
 
+/** Keep qualified dates legible while showing exact dates at year precision. */
+export function yearLabel(date: FactValue<number> | null) {
+  return date && datePrecision(date.raw, date.value) === 0 ? date.raw : date?.value;
+}
+
+/** Only disjoint ranges can disagree. Compare the closest possible years. */
+export function conflictingYears(values: FactValue<number>[], minGap: number) {
+  const ranges = values.map(v => yearRange(v.value, v.raw));
+  const conflicts = values.filter((_, i) => ranges.some(range => (yearGap(ranges[i], range) ?? 0) >= minGap));
+  return distinctValues(conflicts.map(v => ({ tree: v.tree, value: String(yearLabel(v)) })));
+}
+
 export const placeDiffKey = placeKey;
 
 // -------------------------------------------------------------------- flags --
@@ -304,11 +316,10 @@ function personFlags(cid: string, ps: Row[]): Flag[] {
   }
   // Years one apart are common (baptism year, old calendars) and only reach the export warning.
   const parts: string[] = [];
-  const spread = (list: { value: number }[]) => Math.max(...list.map((d) => d.value)) - Math.min(...list.map((d) => d.value));
-  const by = distinctValues(births);
-  if (by.length > 1 && spread(by) >= CONFLICT_YEARS) parts.push(`birth year ${describeValues(by)}`);
-  const dy = distinctValues(deaths);
-  if (dy.length > 1 && spread(dy) >= CONFLICT_YEARS) parts.push(`death year ${describeValues(dy)}`);
+  const by = conflictingYears(births, CONFLICT_YEARS);
+  if (by.length > 1) parts.push(`birth year ${describeValues(by)}`);
+  const dy = conflictingYears(deaths, CONFLICT_YEARS);
+  if (dy.length > 1) parts.push(`death year ${describeValues(dy)}`);
   if (parts.length > 0) {
     out.push({ kind: "conflicting-facts", cids: [cid], message: `${name}: the merged records disagree on ${parts.join("; ")}` });
   }

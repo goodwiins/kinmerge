@@ -1,5 +1,5 @@
 // Merged GEDCOM export: one INDI per cluster, families rebuilt at cluster level.
-import { describeValues, distinctValues, pickDate, pickPlace, placeDiffKey, type FactValue } from "./checks";
+import { conflictingYears, describeValues, yearLabel, distinctValues, pickDate, pickPlace, placeDiffKey, type FactValue } from "./checks";
 import { writeGedcom } from "./gedcom";
 import { label, parseAlts } from "./match";
 import type { Db, ExportResult, GFam, GIndi, LoadReport, Row } from "./types";
@@ -120,8 +120,9 @@ type Merged = Omit<GIndi, "xref" | "famc" | "fams" | "famcPedi">;
  */
 function mergePeople(members: Rec[]): { person: Merged; conflicts: string[] } {
   const named = primaryRecord(members);
-  // A name made more complete by another record keeps the TYPE of the name it replaces.
-  const mainType = named.ntype ?? members.find((m) => m !== named && nameWords(named).length > nameWords(m).length && m.ntype !== null)?.ntype ?? null;
+  // A fuller spelling can inherit a TYPE from the shorter form of the same name.
+  // Word count alone would transfer "married" from Mary Baker to Mary Ann Holt.
+  let mainType = named.ntype;
   const ordered = [named, ...members.filter((m) => m !== named)];
   const firstOf = <T>(get: (m: Rec) => T | null): T | null => ordered.map(get).find((v) => v !== null && v !== "") ?? null;
 
@@ -131,7 +132,11 @@ function mergePeople(members: Rec[]): { person: Merged; conflicts: string[] } {
     const names = [...(m === named ? [] : [{ given: m.given, surname: m.surname, type: m.ntype }]), ...m.alts];
     for (const n of names) {
       const k = nameKey(n);
-      if (k === mainKey || !fullName(n)) continue;
+      if (!fullName(n)) continue;
+      if (k === mainKey) {
+        mainType ??= n.type;
+        continue;
+      }
       const old = alt.get(k);
       if (old) {
         if (old.type === null && n.type !== null) alt.set(k, { ...old, type: n.type });
@@ -140,6 +145,8 @@ function mergePeople(members: Rec[]): { person: Merged; conflicts: string[] } {
       alt.set(k, { given: n.given, surname: n.surname, type: n.type });
     }
   }
+
+  mainType ??= members.find((m) => m.ntype && fullName(m) && extendsName(named, m))?.ntype ?? null;
 
   const births: FactValue<number>[] = members.map((m) => ({ value: m.by, tree: m.tree, raw: m.bd }));
   const deaths: FactValue<number>[] = members.map((m) => ({ value: m.dy, tree: m.tree, raw: m.dd }));
@@ -160,9 +167,9 @@ function mergePeople(members: Rec[]): { person: Merged; conflicts: string[] } {
   const note = (what: string, list: { value: unknown; trees: string[] }[], kept: unknown) => {
     if (list.length > 1) conflicts.push(`${what} ${describeValues(list)}, kept ${kept}`);
   };
-  note("birth year", distinctValues(births), birth?.value);
+  note("birth year", conflictingYears(births, 1), yearLabel(birth));
   note("birth place", distinctValues(bplaces, placeDiffKey), bp?.value);
-  note("death year", distinctValues(deaths), death?.value);
+  note("death year", conflictingYears(deaths, 1), yearLabel(death));
   note("death place", distinctValues(dplaces, placeDiffKey), dp?.value);
 
   return {
@@ -346,6 +353,12 @@ export function exportMerged(db: Db, reports: LoadReport[]): ExportResult {
   });
 
   const warnings: string[] = [];
+  for (const r of db.run(
+    "MATCH (a:Person)-[:MAYBE_SAME {status: 'accepted', needsReview: true}]->(b:Person) RETURN a.cid AS cid",
+  )) {
+    const names = clusters.get(r.cid as string)!.map((p) => label(p) || p.id);
+    warnings.push(`Review after undo — ${names.join(" = ")}. No independently confirmed relative still supports this merge.`);
+  }
   for (const rep of reports) {
     for (const [tag, n] of Object.entries(rep.unsupported)) {
       warnings.push(`Dropped ${n} unsupported ${tag} line${n === 1 ? "" : "s"} from tree ${rep.tree} (${rep.fileName})`);

@@ -1,4 +1,4 @@
-// Results table for KinMerge: name-only merging versus graph-assisted merging.
+// Results table for KinMerge: merging name seeds versus graph-assisted merging.
 //
 // Usage:
 //   npx tsx scripts/evaluate.ts           held-out seeds 201-210, writes docs/RESULTS.md
@@ -23,12 +23,17 @@ export const TRAIN_SEEDS = [101, 102, 103, 104, 105];
 export const HELD_OUT_SEEDS = [201, 202, 203, 204, 205, 206, 207, 208, 209, 210];
 export type Mode = "attribute" | "graph";
 
+type Policy = "legacy" | "conservative";
+
 export interface SeedResult {
   seed: number;
   mode: Mode;
-  precision: number;
-  recall: number;
-  f1: number;
+  coverage: number | null;
+  unresolved: number;
+  falsePositives: number;
+  precision: number | null;
+  recall: number | null;
+  f1: number | null;
   truePairs: number;
   accepted: number;
   /** True pairs accepted from a 'graph' candidate: found only through propagation. */
@@ -36,16 +41,20 @@ export interface SeedResult {
   ms: number;
 }
 
-const f1 = (p: number, r: number) => (p + r === 0 ? 0 : (2 * p * r) / (p + r));
+const f1 = (p: number | null, r: number | null) =>
+  p === null || r === null ? null : p + r === 0 ? 0 : (2 * p * r) / (p + r);
+const metric = (x: number | null) => x === null ? "N/A" : x.toFixed(3);
 
-export function runSeed(seed: number, mode: Mode, threshold = SCORE.suggest): SeedResult {
+export function runSeed(seed: number, mode: Mode, threshold: number = SCORE.suggest, policy: Policy = "legacy"): SeedResult {
   const t0 = performance.now();
   const demo = makeDemo(seed);
   const engine = createEngine(createNodeDb());
   engine.loadTree("A", "tree-a.ged", demo.a);
   engine.loadTree("B", "tree-b.ged", demo.b);
   engine.seedCandidates();
-  const { accepted } = engine.autoMerge(mode, threshold);
+  const initial = new Set(engine.candidates().map(c => `${c.a.xref}|${c.b.xref}`));
+  const covered = demo.truth.filter(t => initial.has(`${t.a}|${t.b}`)).length;
+  const { accepted } = engine.autoMerge(mode, threshold, policy);
   const ev = engine.evaluate(demo.truth);
   const truth = new Set(demo.truth.map((t) => `${t.a}|${t.b}`));
   const viaGraph = engine
@@ -54,6 +63,9 @@ export function runSeed(seed: number, mode: Mode, threshold = SCORE.suggest): Se
   return {
     seed,
     mode,
+    coverage: demo.truth.length ? covered / demo.truth.length : null,
+    unresolved: engine.stats().candidates.open,
+    falsePositives: ev.falsePositives,
     precision: ev.precision,
     recall: ev.recall,
     f1: f1(ev.precision, ev.recall),
@@ -70,20 +82,23 @@ function meanSd(xs: number[]): { mean: number; sd: number } {
   return { mean, sd };
 }
 
-const fmt = (xs: number[], digits = 3) => {
+const fmt = (values: (number | null)[], digits = 3) => {
+  const xs = values.filter(x => x !== null);
+  if (!xs.length) return "N/A (0)";
+  const count = xs.length === values.length ? "" : ` (n=${xs.length})`;
   const { mean, sd } = meanSd(xs);
-  return `${mean.toFixed(digits)} ± ${sd.toFixed(digits)}`;
+  return `${mean.toFixed(digits)} ± ${sd.toFixed(digits)}${count}`;
 };
 
-export function evaluateSeeds(seeds: number[], log = false): SeedResult[] {
+export function evaluateSeeds(seeds: number[], log = false, policy: Policy = "legacy", threshold: number = SCORE.suggest): SeedResult[] {
   const out: SeedResult[] = [];
   for (const seed of seeds) {
     for (const mode of ["attribute", "graph"] as const) {
-      const r = runSeed(seed, mode);
+      const r = runSeed(seed, mode, threshold, policy);
       out.push(r);
       if (log) {
         console.error(
-          `seed ${seed} ${mode.padEnd(9)} P ${r.precision.toFixed(3)} R ${r.recall.toFixed(3)} F1 ${r.f1.toFixed(3)}` +
+          `seed ${seed} ${mode.padEnd(9)} P ${metric(r.precision)} R ${metric(r.recall)} F1 ${metric(r.f1)}` +
             ` accepted ${r.accepted}/${r.truePairs} via graph ${r.viaGraph} (${r.ms} ms)`,
         );
       }
@@ -93,13 +108,14 @@ export function evaluateSeeds(seeds: number[], log = false): SeedResult[] {
 }
 
 export function summaryTable(results: SeedResult[]): string {
-  const rows = ["| Mode | Precision | Recall | F1 | True pairs found only via graph |", "|---|---|---|---|---|"];
+  const rows = ["| Mode | Precision | Recall | F1 | Graph-only true pairs | Initial coverage | False merges | Still open |", "|---|---|---|---|---|---|---|---|"];
   for (const mode of ["attribute", "graph"] as const) {
     const rs = results.filter((r) => r.mode === mode);
     const graphOnly = mode === "graph" ? fmt(rs.map((r) => r.viaGraph), 1) : "-";
-    const name = mode === "attribute" ? "Name only (attribute)" : "Graph-assisted (KinMerge)";
+    const name = mode === "attribute" ? "Name seeds without propagation" : "Graph-assisted (KinMerge)";
     rows.push(
-      `| ${name} | ${fmt(rs.map((r) => r.precision))} | ${fmt(rs.map((r) => r.recall))} | ${fmt(rs.map((r) => r.f1))} | ${graphOnly} |`,
+      `| ${name} | ${fmt(rs.map((r) => r.precision))} | ${fmt(rs.map((r) => r.recall))} | ${fmt(rs.map((r) => r.f1))} | ${graphOnly} | ` +
+      `${fmt(rs.map(r => r.coverage))} | ${fmt(rs.map(r => r.falsePositives), 1)} | ${fmt(rs.map(r => r.unresolved), 1)} |`,
     );
   }
   return rows.join("\n");
@@ -107,7 +123,7 @@ export function summaryTable(results: SeedResult[]): string {
 
 function perSeedTable(results: SeedResult[]): string {
   const rows = [
-    "| Seed | True pairs | Name-only P / R | Graph P / R | Graph-only true pairs |",
+    "| Seed | True pairs | Seed P / R | Graph P / R | Graph-only true pairs |",
     "|---|---|---|---|---|",
   ];
   const seeds = [...new Set(results.map((r) => r.seed))];
@@ -115,8 +131,8 @@ function perSeedTable(results: SeedResult[]): string {
     const a = results.find((r) => r.seed === s && r.mode === "attribute")!;
     const g = results.find((r) => r.seed === s && r.mode === "graph")!;
     rows.push(
-      `| ${s} | ${a.truePairs} | ${a.precision.toFixed(3)} / ${a.recall.toFixed(3)} | ` +
-        `${g.precision.toFixed(3)} / ${g.recall.toFixed(3)} | ${g.viaGraph} |`,
+      `| ${s} | ${a.truePairs} | ${metric(a.precision)} / ${metric(a.recall)} | ` +
+        `${metric(g.precision)} / ${metric(g.recall)} | ${g.viaGraph} |`,
     );
   }
   return rows.join("\n");
@@ -137,25 +153,49 @@ function noiseModel(here: string): string {
 function resultsMarkdown(results: SeedResult[], here: string): string {
   return `# Results (synthetic data)
 
-KinMerge merges two family trees. This table compares two ways of merging the same
-pairs of synthetic trees:
+## Legacy benchmark at ${SCORE.suggest}
 
-- **Name only (attribute)**: name seeding (equal variant-aware Soundex of surname and first given name,
-  birth years within 2 or unknown), then accept every candidate whose total score is at
-  least ${SCORE.suggest}. No graph propagation.
-- **Graph-assisted (KinMerge)**: the same name seeding, then repeatedly accept the best
-  open candidate scoring at least ${SCORE.suggest}. Every accept walks the graph in Cypher:
-  parents, spouses and children of the confirmed pair become new candidates, and open
-  candidates around them are rescored.
+The browser lets reviewers decide each pair. This experiment automates decisions.
+
+- **Name seeds without propagation** scores candidates from phonetic name keys.
+  The score can include similarities between relatives. No new pairs are discovered.
+- **Graph-assisted** also follows confirmed parents, spouses and children in Cypher.
+  It adds candidates and updates scores after each confirmation.
+
+Both modes use the same initial search. Known birth intervals must fall within two years
+of each other. See the [policy comparison](POLICIES.md) for controls, abstentions and
+the separate experiment that removes all relative evidence from attribute scoring.
 
 Held-out seeds ${HELD_OUT_SEEDS[0]}-${HELD_OUT_SEEDS[HELD_OUT_SEEDS.length - 1]} (${HELD_OUT_SEEDS.length} worlds). The score constants were tuned on
 training seeds ${TRAIN_SEEDS[0]}-${TRAIN_SEEDS[TRAIN_SEEDS.length - 1]} only. Values are mean ± standard deviation over seeds.
-Recall counts every person present in both trees; true pairs lost by name blocking count as misses.
+Recall includes true pairs missed by the initial search.
 
 ${summaryTable(results)}
 
-"True pairs found only via graph" counts accepted true pairs whose candidate was created by
+Initial coverage is the fraction of true pairs seeded before propagation. False merges and
+still-open suggestions are counts per world. Undefined ratios display as N/A and are excluded
+from means, with the contributing count shown when it differs from the number of worlds.
+
+"Graph-only true pairs" counts accepted true pairs whose candidate was created by
 propagation (source \`graph\`): name seeding never proposed them.
+
+The baseline results at 8e2ebf1 had mean precision and recall of 0.991 and 0.785
+without propagation and 0.998 and 1.000 with propagation.
+
+## Common-name stress test
+
+One Node 24 run per version on the same Linux host, with 2,500 fictional Morgan Ellis
+records per tree, all born in 1908 in York, Yorkshire, England. Peak RSS covers the Node
+process through seeding. Timings include normal run-to-run variation.
+
+| Version | Load | Seed | Peak RSS | Candidate pairs | People with limited search |
+|---|---|---|---|---|---|
+| Before (8e2ebf1) | 825 ms | 2,636 ms | 256 MiB | 12,500 | Unreported |
+| With search diagnostics | 766 ms | 2,298 ms | 265 MiB | 12,500 | 5,000 |
+
+Each person has at most five partners for this key. A shortlist can omit the correct
+person. A shared town can help when dates are missing, and a confirmed relative can
+suggest a pair missed by the name search.
 
 ## Limits
 
@@ -185,6 +225,7 @@ ${noiseModel(here)}
 npm ci
 npm run evaluate        # held-out seeds, rewrites docs/RESULTS.md (same as npx tsx scripts/evaluate.ts)
 npm run evaluate:train  # training seeds used for tuning, prints only
+node --import tsx scripts/stress.ts
 \`\`\`
 `;
 }
@@ -192,10 +233,12 @@ npm run evaluate:train  # training seeds used for tuning, prints only
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const here = dirname(fileURLToPath(import.meta.url));
   const train = process.argv.includes("--train");
-  const results = evaluateSeeds(train ? TRAIN_SEEDS : HELD_OUT_SEEDS, true);
+  const policy = process.argv.includes("--conservative") ? "conservative" : "legacy";
+  const threshold = process.argv.includes("--strong") ? SCORE.strong : SCORE.suggest;
+  const results = evaluateSeeds(train ? TRAIN_SEEDS : HELD_OUT_SEEDS, true, policy, threshold);
   const table = summaryTable(results);
-  console.log(`\n${train ? "Training" : "Held-out"} seeds, threshold ${SCORE.suggest}\n\n${table}`);
-  if (!train) {
+  console.log(`\n${train ? "Training" : "Held-out"} seeds, ${policy}, threshold ${threshold}\n\n${table}`);
+  if (!train && policy === "legacy" && threshold === SCORE.suggest) {
     const out = resolve(here, "../docs/RESULTS.md");
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, resultsMarkdown(results, here));

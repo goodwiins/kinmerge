@@ -34,7 +34,7 @@ export function AcceptedPanel({
   onUndo: (c: Candidate) => void;
 }) {
   const [limit, setLimit] = useState(QUEUE_PAGE);
-  const shown = accepted.slice(0, limit);
+  const shown = [...accepted].sort((a, b) => Number(!!b.needsReview) - Number(!!a.needsReview)).slice(0, limit);
   return (
     <section className="panel" aria-labelledby="accepted-title">
       <h2 id="accepted-title">Accepted ({accepted.length})</h2>
@@ -47,6 +47,11 @@ export function AcceptedPanel({
               <span className="acc-names">
                 {personLabel(c.a)} = {personLabel(c.b)}
                 {c.source === "graph" && <span className="badge graph">graph</span>}
+                {c.needsReview && (
+                  <span>
+                    <span className="badge warn">Review after undo</span> No independently confirmed relative still supports this merge.
+                  </span>
+                )}
               </span>
               <button type="button" className="small" onClick={() => onUndo(c)} disabled={busy}>
                 Undo
@@ -91,8 +96,8 @@ export function ResultsPanel({ result, gain }: { result: EvalResult | null; gain
       ) : (
         <>
           <dl className="results">
-            <div><dt>Precision</dt><dd>{pct(result.precision)}</dd></div>
-            <div><dt>Recall</dt><dd>{pct(result.recall)}</dd></div>
+            <div><dt>Precision</dt><dd>{result.precision === null ? "N/A" : pct(result.precision)}</dd></div>
+            <div><dt>Recall</dt><dd>{result.recall === null ? "N/A" : pct(result.recall)}</dd></div>
             <div><dt>True positives</dt><dd>{result.truePositives}</dd></div>
             <div><dt>False positives</dt><dd>{result.falsePositives}</dd></div>
             <div><dt>False negatives</dt><dd>{result.falseNegatives}</dd></div>
@@ -101,9 +106,9 @@ export function ResultsPanel({ result, gain }: { result: EvalResult | null; gain
         </>
       )}
       <p className="muted">
-        Benchmark from <span className="mono">docs/RESULTS.md</span> (10 held-out synthetic worlds, automatic merging at
-        score 0.5): name matching alone reaches recall 0.78; with graph propagation recall is 1.00 at precision 0.998,
-        and about 36 true pairs per world are found only through relatives.
+        The legacy benchmark in <span className="mono">docs/RESULTS.md</span> used 10 held-out synthetic worlds
+        and a threshold of 0.5. Recall was 0.785 without propagation. With graph propagation recall was 1.00 at precision 0.998,
+        and about 35 true pairs per world were found only through relatives.
       </p>
     </section>
   );
@@ -120,7 +125,7 @@ function download(text: string, fileName: string): void {
 
 const FILE_NAME = "kinmerge-merged.ged";
 
-export function ExportPanel({ client }: { client: KinMergeClient }) {
+export function ExportPanel({ client, locked }: { client: KinMergeClient; locked: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<ExportResult | null>(null);
@@ -148,7 +153,7 @@ export function ExportPanel({ client }: { client: KinMergeClient }) {
       <h2 id="export-title">Export</h2>
       <p className="muted">One GEDCOM file with confirmed duplicates merged.</p>
       {!pending && (
-        <button type="button" onClick={prepare} disabled={busy}>
+        <button type="button" onClick={prepare} disabled={busy || locked}>
           {busy ? "Preparing…" : "Export merged GEDCOM"}
         </button>
       )}
@@ -164,6 +169,7 @@ export function ExportPanel({ client }: { client: KinMergeClient }) {
             <button
               type="button"
               className="primary"
+              disabled={locked}
               onClick={() => {
                 download(pending.text, FILE_NAME);
                 setPending(null);
