@@ -531,13 +531,17 @@ function compatible(a: SideRow, b: SideRow): boolean {
 }
 
 /** Pair the A and B relatives of one role; the output stays linear even for huge families. */
-function pairRelatives(as: SideRow[], bs: SideRow[]): { a: SideRow; b: SideRow }[] {
+function pairRelatives(as: SideRow[], bs: SideRow[], limited: Set<string>): { a: SideRow; b: SideRow }[] {
   const fits = (a: SideRow, b: SideRow) => a.cid !== b.cid && compatible(a, b);
   const out: { a: SideRow; b: SideRow }[] = [];
   if (as.length * bs.length <= PROPAGATE.allPairs) {
     for (const a of as) for (const b of bs) if (fits(a, b)) out.push({ a, b });
     return out;
   }
+  // Either endpoint could have an omitted rival, even when it has only one
+  // visible candidate. Report the reduced search on both sides.
+  for (const p of as) limited.add(p.id);
+  for (const p of bs) limited.add(p.id);
   // A very large family: only look-alikes (same given-name code, or birth years within the gate),
   // the same written given name first, then the same name code, then the closest birth year.
   for (const a of as) {
@@ -606,7 +610,8 @@ function propagationRows(db: Db, cid: string): SideRow[] {
  * candidates for its relatives and rescore open candidates touching them.
  * Idempotent: a second call creates nothing and changes no score.
  */
-export function propagate(db: Db, cid: string, anchor: string, restore?: ReadonlySet<string>): { created: Candidate[]; rescored: number } {
+export function propagate(db: Db, cid: string, anchor: string, restore?: ReadonlySet<string>) {
+  const limited = new Set<string>();
   const rows = propagationRows(db, cid);
   const relIds = [...new Set(rows.map((r) => r.id))];
 
@@ -618,7 +623,7 @@ export function propagate(db: Db, cid: string, anchor: string, restore?: Readonl
       for (const r of rows) if (r.role === role && r.side === t) m.set(`${r.id}|${r.slot}`, r);
       return [...m.values()];
     };
-    for (const { a, b } of pairRelatives(side("A"), side("B"))) {
+    for (const { a, b } of pairRelatives(side("A"), side("B"), limited)) {
       const key = `${a.id}|${b.id}`;
       if (!found.has(key)) found.set(key, { role, a: a.id, b: b.id, via: a.via });
     }
@@ -673,7 +678,7 @@ export function propagate(db: Db, cid: string, anchor: string, restore?: Readonl
 
   // Rescore open candidates that touch any relative of the cluster.
   const rescored = restore ? 0 : rescoreAround(db, relIds, createdIds);
-  return { created: getMany(db, toCreate.map(({ a, b }) => ({ a, b }))), rescored };
+  return { created: getMany(db, toCreate.map(({ a, b }) => ({ a, b }))), rescored, limited };
 }
 
 function relativeIds(db: Db, ids: string[]): Set<string> {

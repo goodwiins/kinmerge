@@ -71,3 +71,27 @@ it.each(["graph", "attribute"] as const)("defers %s decisions when a shortlist c
     expect(e.accept(e.candidates()[0].id).ok).toBe(true);
   }
 });
+
+it("leaves hidden rivals in large sibling groups for the reviewer regardless of child order", () => {
+  function family(side: "A" | "B", reverse: boolean) {
+    const children = Array.from({ length: 51 }, (_, i) => {
+      const id = "C" + i;
+      if (side === "A" && i > 0) return person(id, "1910", "", "Carol /Jones/").replace("SEX M", "SEX F");
+      const town = side === "A" || i === 0 || i === 50 ? "York" : "Hove";
+      return person(id, "1908", town + ", England", side === "A" ? "Morgan /Jones/" : "Morgan /Taylor/");
+    });
+    const links = children.map((_, i) => "1 CHIL @C" + i + "@");
+    return [person("F", "1880", "Bristol, England", "Charles /Black/"), ...children,
+      "0 @F1@ FAM", "1 HUSB @F@", ...(reverse ? links.reverse() : links)].join("\n");
+  }
+  for (const reverse of [false, true]) {
+    const e = trees(family("A", false), family("B", reverse));
+    expect(e.autoMerge("graph", 0.5, "conservative").accepted).toBe(1);
+    expect(e.candidate("A:F|B:F").status).toBe("accepted");
+    expect(e.stats().limitedSearchPeople).toBe(102);
+    expect(e.stats().candidates.open).toBe(5);
+    e.seedCandidates();
+    expect(e.autoMerge("graph", 0.5, "conservative").accepted).toBe(0);
+    expect(e.accept(e.candidates({ status: "open" })[0].id).ok).toBe(true);
+  }
+});

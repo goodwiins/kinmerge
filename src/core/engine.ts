@@ -111,6 +111,8 @@ export interface EvalWithUnknown extends EvalResult {
 
 export function createEngine(db: Db): KinMergeEngine {
   let limitedSearch = new Set<string>();
+  // Name reseeding does not repeat the family searches made during confirmation.
+  const limitedRelatives = new Set<string>();
   let reports: Partial<Record<TreeId, LoadReport>> = {};
   /** Flags by key; null until first asked for, then kept current by accept, reject and undo. */
   let flagCache: Map<string, Flag> | null = null;
@@ -161,6 +163,7 @@ export function createEngine(db: Db): KinMergeEngine {
       ),
     );
     const touched = new Set([c.a.cid, c.b.cid]);
+    const limited = new Set<string>();
     const result = inTransaction(db, () => {
       db.run(
         `MATCH (a:Person {id: $a}), (b:Person {id: $b})
@@ -213,12 +216,19 @@ export function createEngine(db: Db): KinMergeEngine {
       if (withPropagation && (!check || check.supported.has(id))) {
         for (const anchor of [c, ...(check?.restored ?? [])]) {
           const propagated = propagate(db, anchor.a.cid, anchor.id);
+          for (const pid of propagated.limited) limited.add(pid);
           result.created.push(...propagated.created);
           result.rescored += propagated.rescored;
         }
       }
       return result;
     });
+    // Publish only after the transaction commits. The conservative policy
+    // reads this same set again before making its next decision.
+    for (const pid of limited) {
+      limitedRelatives.add(pid);
+      limitedSearch.add(pid);
+    }
     undone.delete(id);
     reviewNeighbours = result.neighbours;
     // A restored anchor can reopen a parent suggestion far from this merge,
@@ -356,6 +366,7 @@ export function createEngine(db: Db): KinMergeEngine {
       undone.clear();
       reviewNeighbours.clear();
       limitedSearch.clear();
+      limitedRelatives.clear();
       flagCache = null;
     },
 
@@ -378,6 +389,7 @@ export function createEngine(db: Db): KinMergeEngine {
       }
       flagCache = null;
       limitedSearch.clear();
+      limitedRelatives.clear();
       const counts = loadDoc(db, tree, doc);
       const report: LoadReport = { tree, fileName, ...counts, unsupported: doc.unsupported, warnings };
       reports[tree] = report;
@@ -387,6 +399,7 @@ export function createEngine(db: Db): KinMergeEngine {
     seedCandidates: () => {
       const limited = new Set<string>();
       const n = inTransaction(db, () => seed(db, limited));
+      for (const id of limitedRelatives) limited.add(id);
       limitedSearch = limited;
       flagCache = null; // open candidates changed: "parents under review" may differ
       return n;

@@ -62,7 +62,7 @@ export function LoadPanel({ busy, reports, problems, seeded, limited, onDemo, on
         </p>
         {limited > 0 && (
           <p className="load-warn warn-text" role="status">
-            Name matching was limited for {plural(limited, "person", "people")} in large groups.
+            Searches were limited for {plural(limited, "person", "people")} in large name or family groups.
             Add birth dates or a town and region to the source files, or confirm relatives to find more pairs.
           </p>
         )}
