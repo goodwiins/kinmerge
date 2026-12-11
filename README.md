@@ -77,6 +77,42 @@ The GitHub Pages workflow in `.github/workflows/pages.yml` runs the tests, build
 `dist/` (Settings > Pages > Source: GitHub Actions). Vite is set to `base: "./"`, so the build
 works from any sub-path.
 
+## How it uses Relate
+
+The app uses **in-memory** Relate in a browser worker so private family records
+stay local and disappear when the tab closes. Cypher follows family relationships
+and records match decisions. The browser never saves a database to disk.
+
+### Where the data lives
+
+For reviewers, [data/demo.rl](data/demo.rl) is a separate **single-file Relate store**
+made from the two fictional files in [public/demo](public/demo). It captures the
+guided demo just after Richard is confirmed. All 488 person records remain in
+the graph. Mary Holt and Mary Baker are now an open match discovered through
+the graph. Watch the [83-second recording](https://kinmerge-demo.woodsy-morel-1828.chatgpt.site/)
+to see this step in the browser.
+
+To inspect the snapshot from the repository root with Node 22 or newer, run
+the following optional commands. The native Relate package is only used by
+the inspection script.
+
+```sh
+npm ci
+npm install --no-save --package-lock=false @relate/relate@1.6.0
+node --import tsx scripts/demo-store.mjs
+node --import tsx scripts/demo-store.mjs --build
+```
+
+The first script command opens the committed file read-only. The second
+verifies the sample file hashes, rebuilds a fresh store under `scratch/`
+using the KinMerge engine, closes it and reopens it read-only. Both commands
+check the record count and the following query. Expect Holt, Baker, graph, open.
+
+```cypher
+MATCH (a:Person {id:'A:I61'})-[m:MAYBE_SAME]->(b:Person {id:'B:I1176'})
+RETURN a.surname AS first, b.surname AS second, m.source AS source, m.status AS status
+```
+
 ## How it works
 
 1. **Load.** Both GEDCOM files are parsed by our own parser and written into Relate with

@@ -12,3 +12,6 @@ scratch
 *.GEDCOM
 !public/demo/*.ged
 !tests/fixtures/*.ged
+# Only publish the verified fictional Relate example.
+*.rl
+!data/demo.rl
