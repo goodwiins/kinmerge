@@ -8,7 +8,7 @@ WebAssembly, inside your browser tab. Cypher follows family relationships and re
 TypeScript scores pairs and writes the merged GEDCOM. Family files stay in the browser.
 
 - **Live demo:** https://goodwiins.github.io/kinmerge/ (open https://goodwiins.github.io/kinmerge/#demo to load the demo trees at once)
-- [Two-minute walkthrough](docs/DEMO-SCRIPT.md) · [Benchmark](docs/RESULTS.md)
+- [Two-minute walkthrough](docs/DEMO-SCRIPT.md) · [Benchmark](docs/RESULTS.md) · [Edge cases and policy comparison](docs/POLICIES.md)
 - **Licence:** MIT ([LICENSE](LICENSE))
 - **GitHub topic:** `relate`
 
@@ -43,6 +43,10 @@ people.
 4. Press **S** again for Mary, then **S** for their son George Baker (1894-1939): his wife
    Margaret Taylor = Margaret Baker appears the same way, and the cousin-trap pairs (two
    George Bakers born 1894) are set to "not same" automatically.
+
+Use **Unsure** to keep a pair open. **Review later** brings it back until you reload the
+trees or close the tab. A tied score opens a list of competing records on the card.
+The match score ranks evidence on a 0–1 scale. It does not estimate a probability.
 
 Keys: **J**/**K** move through the queue, **S** same, **N** not same, **U** undo the last
 merge. Holding a key down does not repeat it, and S and N only act on the card that is on
@@ -84,19 +88,25 @@ works from any sub-path.
    every alternate name. Weaker keys also pair a surname whose particles are written joined or
    apart ("van der Berg" / "Vandenberg" / "Vanderberg") and a name written family name first in
    one tree ("Wang /Xiuying/" / "Xiuying /Wang/"; such a pair is scored the right way round and
-   never shown as strong). Pairs need birth years within 2 (or unknown) and no sex conflict.
+   never shown as strong). Birth intervals must be within two years when known. Sex conflicts block name seeds.
    Placeholder given names (Living, Private, N.N., Mrs., Not Known, Unbekannt, Inconnu, Baby
-   Girl, Fnu, X, "?" ...) do not seed. A key shared by more than 400
-   people only pairs records with known birth years within 2.
+   Girl, Fnu, X, "?" ...) do not seed. Above 400 people per key, the search keeps up to five
+   partners per person for that key. Records with unknown or open-ended dates need a specific
+   matching birthplace for that search. The import report counts affected people once.
+   Confirming a relative can still reveal a pair outside the shortlist.
 3. **Scoring.** Each pair gets an attribute score and a context score (below).
 4. **Review.** You confirm (S) or reject (N) the best candidates. Every merge can be undone:
    press **U** or **Undo** on the notice right after it, or use **Undo** next to it in the
-   Accepted panel.
+   Accepted panel. If undo removes the last supporting path for an accepted graph match,
+   the decision stands. **Review after undo** identifies it in Accepted and a warning appears
+   before export. Restoring support clears the warning.
 5. **Propagation on every accept (Cypher).** The parents, spouses and children of the
    confirmed person in both trees are paired by family role (husband, wife, child), with no name
    blocking; a sex typo does not stop a spouse pairing, it only lowers the score. New pairs
    become `graph` candidates with the confirmed pair as their anchor, and open candidates around
-   them are rescored.
+   them are rescored. When a family role would require more than 2,500 comparisons,
+   each relative in tree A gets up to five suggestions from that role. These limited
+   searches also appear in the import report.
 6. **Checks.** Before an accept, KinMerge refuses a merge that would make someone their own
    ancestor, or put two records of one tree into one person. After an accept it raises review
    flags: two birth fathers or two birth mothers (parents are found by their HUSB/WIFE role,
@@ -145,7 +155,7 @@ works from any sub-path.
 (:Person)-[:CHILD_IN]->(:Family)
 (:Person)-[:PARENT_OF]->(:Person)                        derived at load, inside one tree
 (:Person)-[:SPOUSE_OF]->(:Person)                        derived at load, inside one tree
-(:Person)-[:MAYBE_SAME {score, attr, ctx, reasons, source, status, anchor, anchorLabel}]->(:Person)
+(:Person)-[:MAYBE_SAME {score, attr, ctx, reasons, source, status, anchor, anchorLabel, needsReview, depth}]->(:Person)
     always from tree A to tree B; source 'name'|'graph'; status 'open'|'accepted'|'rejected'
 (:Person)-[:SAME_AS]->(:Person)                          confirmed; stored in both directions
 ```
@@ -164,36 +174,28 @@ All records of one confirmed person share a `cid`. A cluster holds at most one r
 
 ## The Cypher behind it
 
-Name seeding, `SEED_CYPHER` in [src/core/match.ts](src/core/match.ts):
+For name seeding, `SEED_ROWS_CYPHER` in [match.ts](src/core/match.ts) reads both trees.
+The worker builds shortlists by name, date and place in TypeScript.
 
 ```cypher
-MATCH (a:Person {tree: 'A'})
-MATCH (b:Person {tree: 'B', sx: a.sx})
-WHERE a.sx <> '' AND a.gx = b.gx AND a.cid <> b.cid
-  AND (a.by IS NULL OR b.by IS NULL OR abs(a.by - b.by) <= 2)
-  AND (a.sex = b.sex OR a.sex = 'U' OR b.sex = 'U')
-  AND NOT (a)-[:MAYBE_SAME]->(b)
-RETURN a.id AS a, b.id AS b
+MATCH (p:Person)
+RETURN p.id AS id, p.tree AS tree, p.nk AS nk, p.sx AS sx, p.gx AS gx, p.by AS by, p.bd AS bd, p.bp AS bp, p.dy AS dy, p.dd AS dd, p.sex AS sex, p.cid AS cid,
+       p.given AS given
 ```
 
 Propagation after an accept, `PROPAGATE_CYPHER` in [src/core/match.ts](src/core/match.ts).
 There is no name blocking here, which is how Mary Holt is found as Mary Baker:
 
 ```cypher
-MATCH (x:Person {cid: $cid, tree: 'A'})<-[:PARENT_OF]-(ra:Person)
-MATCH (y:Person {cid: $cid, tree: 'B'})<-[:PARENT_OF]-(rb:Person)
-WHERE ra.cid <> rb.cid AND (ra.sex = rb.sex OR ra.sex = 'U' OR rb.sex = 'U')
-RETURN 'parent' AS role, ra.id AS a, rb.id AS b, x.id AS via
+MATCH (x:Person {cid: $cid})-[:CHILD_IN]->(:Family)<-[s:SPOUSE_IN]-(r:Person)
+RETURN 'parent' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.dy AS dy, r.dd AS dd, r.gx AS gx, r.cid AS cid, r.given AS given
 UNION ALL
-MATCH (x:Person {cid: $cid, tree: 'A'})-[:PARENT_OF]->(ra:Person)
-MATCH (y:Person {cid: $cid, tree: 'B'})-[:PARENT_OF]->(rb:Person)
-WHERE ra.cid <> rb.cid AND (ra.sex = rb.sex OR ra.sex = 'U' OR rb.sex = 'U')
-RETURN 'child' AS role, ra.id AS a, rb.id AS b, x.id AS via
+MATCH (x:Person {cid: $cid})-[:SPOUSE_IN]->(:Family)<-[s:SPOUSE_IN]-(r:Person)
+WHERE r.id <> x.id
+RETURN 'spouse' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.dy AS dy, r.dd AS dd, r.gx AS gx, r.cid AS cid, r.given AS given
 UNION ALL
-MATCH (x:Person {cid: $cid, tree: 'A'})-[:SPOUSE_OF]-(ra:Person)
-MATCH (y:Person {cid: $cid, tree: 'B'})-[:SPOUSE_OF]-(rb:Person)
-WHERE ra.cid <> rb.cid AND (ra.sex = rb.sex OR ra.sex = 'U' OR rb.sex = 'U')
-RETURN 'spouse' AS role, ra.id AS a, rb.id AS b, x.id AS via
+MATCH (x:Person {cid: $cid})-[:PARENT_OF]->(r:Person)
+RETURN 'child' AS role, x.tree AS side, null AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.dy AS dy, r.dd AS dd, r.gx AS gx, r.cid AS cid, r.given AS given
 ```
 
 Ancestor check, `ANCESTOR_CYPHER` in [src/core/checks.ts](src/core/checks.ts). It refuses a
@@ -217,8 +219,10 @@ All constants are in `SCORE` in [src/core/score.ts](src/core/score.ts).
   name 0.30, surname 0.25, birth year 0.25, death year 0.10, birth place 0.10. A field missing
   on either side drops out; the sum is divided by `max(weights present, 0.8)`, so two records
   that share only a name cannot reach a full score. Names use Jaro-Winkler after nickname and
-  spelling normalisation. Years score 1 / 0.8 / 0.5 / 0.2 for a difference of 0 / 1 / 2 / 3,
-  and 0 beyond. A sex conflict multiplies `attr` by 0.8 (a SEX typo is common) and caps the
+  spelling normalisation. Exact years score 1 / 0.8 / 0.5 / 0.2 for a difference of 0 / 1 / 2 / 3,
+  and 0 beyond. For uncertain dates the nearest possible years determine distance.
+  Bounded multi-year ranges earn at most 0.8. An open-ended date adds no positive weight.
+  A sex conflict multiplies `attr` by 0.8 (a SEX typo is common) and caps the
   pair below strong.
 - **Context score** `ctx` in [-0.4, 0.5], from the relatives of both records, paired one to one
   per role (confirmed pairs first): +0.25 per relative pair already confirmed as one person
@@ -251,15 +255,20 @@ All constants are in `SCORE` in [src/core/score.ts](src/core/score.ts).
 ## Results (synthetic data)
 
 Held-out seeds 201-210 (10 synthetic worlds), mean ± standard deviation. Score constants tuned
-on seeds 101-105 only. Both modes start from the same name seeding and accept automatically
-at score 0.5; only the graph-assisted mode propagates.
+on seeds 101-105 only. The legacy benchmark uses a threshold of 0.5. Both
+modes score name seeds using the records and similarities between relatives. The graph
+mode also follows confirmed relationships to discover new pairs.
 
 | Mode | Precision | Recall | F1 | True pairs found only via graph |
 |---|---|---|---|---|
-| Name only (attribute) | 0.991 ± 0.008 | 0.785 ± 0.029 | 0.875 ± 0.017 | - |
+| Name seeds without propagation | 0.991 ± 0.008 | 0.785 ± 0.029 | 0.875 ± 0.017 | - |
 | Graph-assisted (KinMerge) | 0.998 ± 0.003 | 1.000 ± 0.000 | 0.999 ± 0.001 | 35.1 ± 6.9 |
 
-**Read these numbers with their limits:**
+The experimental conservative graph policy avoided three false merges across the ten worlds
+and missed two additional true pairs. See the [controls and workload](docs/POLICIES.md).
+Both automatic policies run in evaluation only. The browser leaves decisions to you.
+
+**Limits**
 
 - The data is synthetic, and its noise model was known to the people who tuned the scores.
   Real trees have errors the generator does not make (wrong parents, duplicates inside one
@@ -288,7 +297,7 @@ A GEDCOM 5.5.1 subset: `HEAD`, `CHAR`, `TRLR`, `INDI`, `FAM`, `NAME` (with `NPFX
 - On export the merged person keeps tree A's own main name and its `TYPE` (a name that matched
   only as an alternate name, such as a married name, is not promoted); a fuller form of the
   same name from tree B ("Mary Ann Rowe" for "Mary Rowe") is used instead.
-- Matching uses only the year of a `DATE`, converted to the Gregorian calendar when the date
+- Matching uses year bounds from a `DATE`, converted to the Gregorian calendar when the date
   names another calendar. The full date text (`BEF 1850`, `12 MAR 1822`, a French Republican
   date) is kept and written back on export. Dates in parentheses, B.C. dates and unknown
   calendars give no year and a load warning; their text is still written back on export.
@@ -332,7 +341,7 @@ A GEDCOM 5.5.1 subset: `HEAD`, `CHAR`, `TRLR`, `INDI`, `FAM`, `NAME` (with `NPFX
    cycles refused), which defuses cousin traps.
 3. It runs fully client-side on Relate WebAssembly.
 4. Every suggestion shows the Cypher and the rows behind it.
-5. It is measured against a name-only baseline on held-out data.
+5. It is measured against a baseline without propagation on held-out data.
 
 ## Built with
 
@@ -348,13 +357,14 @@ itself calls no AI or LLM at runtime and needs no API keys.
 ## Project layout
 
 ```
-src/core/     engine (no UI): gedcom.ts, names.ts, score.ts, match.ts, engine.ts,
+src/core/     engine (no UI): gedcom.ts, names.ts, score.ts, match.ts, policy.ts,
+              common-names.ts, engine.ts,
               checks.ts, export.ts, load.ts, db.ts, node-relate.ts, types.ts
 src/worker.ts Relate + engine in a module Web Worker; src/client.ts is the page-side RPC
 src/ui/       React components (queue, card, Show Cypher, panels)
-scripts/      make-demo.ts (synthetic data), evaluate.ts (results table)
+scripts/      make-demo.ts (synthetic data), evaluate.ts (results table), compare.ts (controls and policies)
 tests/        Vitest: parser, names, engine, RPC, demo data, demo story
-docs/         RESULTS.md, DEMO-SCRIPT.md
+docs/         RESULTS.md, POLICIES.md, DEMO-SCRIPT.md
 public/demo/  the synthetic demo trees and their truth file
 ```
 

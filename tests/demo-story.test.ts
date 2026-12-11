@@ -91,5 +91,9 @@ describe("demo story (seed 1)", () => {
     const output = engine.exportGedcom();
     expect(output.text.match(/^0 @.+@ INDI$/gm)).toHaveLength(485);
     expect(output.warnings).toEqual([expect.stringContaining("Richard Baker")]);
+    const fresh = createEngine(createNodeDb());
+    const report = fresh.loadTree("A", "kinmerge.ged", output.text);
+    expect(report.people).toBe(485);
+    expect(fresh.stats().clusters).toBe(485);
   });
 });

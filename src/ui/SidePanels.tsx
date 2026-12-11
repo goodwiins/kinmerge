@@ -106,9 +106,9 @@ export function ResultsPanel({ result, gain }: { result: EvalResult | null; gain
         </>
       )}
       <p className="muted">
-        Benchmark from <span className="mono">docs/RESULTS.md</span> (10 held-out synthetic worlds, automatic merging at
-        score 0.5): name matching alone reaches recall 0.785. With graph propagation recall is 1.00 at precision 0.998,
-        and about 35 true pairs per world are found only through relatives.
+        The legacy benchmark in <span className="mono">docs/RESULTS.md</span> used 10 held-out synthetic worlds
+        and a threshold of 0.5. Recall was 0.785 without propagation. With graph propagation recall was 1.00 at precision 0.998,
+        and about 35 true pairs per world were found only through relatives.
       </p>
     </section>
   );

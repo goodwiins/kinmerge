@@ -6,9 +6,9 @@ Two relatives record the same woman as Mary Holt and Mary Baker. Confirm her hus
 
 ## What it does
 
-KinMerge compares two GEDCOM family trees. Review a possible match, inspect the relatives and decide whether to merge. Each confirmation can uncover more people, even when surnames differ. Family relationships can also count against a match. In the demo, two cousins named George Baker were both born in 1894. Confirming one father lowers the score for the wrong pairing from 34% to 24%.
+KinMerge compares two GEDCOM family trees. Review a possible match, inspect the relatives and decide whether to merge. Each confirmation can uncover more people, even when surnames differ. Family relationships can also count against a match. In the demo, two cousins named George Baker were both born in 1894. Confirming one father lowers the score for the wrong pairing from 0.34 to 0.24.
 
-People stay in control. They can undo merges, inspect conflicts and download a merged GEDCOM. The database lives in a browser worker. Family files stay on the device and the session ends when the tab closes.
+Choose **Unsure** to revisit an ambiguous match. Undoing a merge highlights any accepted matches that lost their supporting evidence. Review conflicts before downloading a merged GEDCOM. The database lives in a browser worker. Family files stay on the device and the session ends when the tab closes.
 
 ## Try it
 
@@ -25,6 +25,6 @@ We used React, Vite, TypeScript, tsx and Vitest. The demo uses synthetic data ge
 
 ## Results and limits
 
-Across ten held-out synthetic worlds, automatic merging with graph propagation achieved mean recall of 1.000 and precision of 0.998. The attribute baseline reached 0.785 recall and 0.991 precision. The graph alone proposed an average of 35.1 additional true pairs per world. These results describe the generator. Real records can have errors the generator does not model. KinMerge supports a subset of GEDCOM, so keep the originals and review the import report.
+Across ten held-out synthetic worlds, the legacy benchmark with graph propagation achieved mean recall of 1.000 and precision of 0.998. The baseline without propagation reached 0.785 recall and 0.991 precision. The graph alone proposed an average of 35.1 additional true pairs per world. These results describe the generator. Real records can have errors the generator does not model. KinMerge supports a subset of GEDCOM, so keep the originals and review the import report.
 
 [Benchmark and reproduction steps](https://github.com/goodwiins/kinmerge/blob/main/docs/RESULTS.md)
