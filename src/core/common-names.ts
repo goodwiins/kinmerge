@@ -1,4 +1,4 @@
-import { bounded, yearGap, type YearBounds } from "./score";
+import { SCORE, bounded, yearGap, type YearBounds } from "./score";
 
 export interface SeedPerson {
   id: string;
@@ -32,50 +32,60 @@ function add(groups: Map<string, Bucket>, key: string, p: SeedPerson) {
   groups.set(key, bucket);
 }
 
-/** Prefer exact written names before considering phonetic alternatives.
- * Each index holds one sex and one spelling orientation. */
-function lookup(people: SeedPerson[], years: number) {
-  const dates = new Map<string, Bucket>();
-  const places = new Map<string, Bucket>();
-  const undated = new Map<string, Bucket>();
-  for (const p of people) {
-    if (bounded(p.bounds)) add(dates, p.bounds.join(","), p);
-    else if (p.place) add(undated, p.place, p);
-    if (p.place) add(places, p.place, p);
-  }
-  const root = index([...dates.values()].map(bucket => {
-    const [lo, hi] = bucket.people[0].bounds!;
+// For gap g the pair qualifies if their [birth start, birth end + g]
+// windows intersect. Constrain each end by the last possible year alive
+// before applying the cap so impossible siblings never consume a slot.
+function windowFor(p: SeedPerson, gap: number): YearBounds {
+  const [lo, hi] = p.bounds ?? [-Infinity, Infinity];
+  return [lo, Math.min(hi + gap, (p.death?.[1] ?? Infinity) + SCORE.lifespanSlack)];
+}
+
+function intervals(people: SeedPerson[], gap: number) {
+  const groups = new Map<string, Bucket>();
+  for (const p of people) add(groups, windowFor(p, gap).join(","), p);
+  return index([...groups.values()].map(bucket => {
+    const [lo, hi] = windowFor(bucket.people[0], gap);
     return { lo, hi, max: hi, bucket };
   }).sort((x, y) => x.lo - y.lo));
+}
+
+/** Prefer exact written names before considering phonetic alternatives.
+ * Apply the same interval index within towns as within dated name groups. */
+function lookup(people: SeedPerson[], years: number) {
+  const dated = people.filter(p => bounded(p.bounds));
+  const roots = Array.from({ length: years + 1 }, (_, gap) => intervals(dated, gap));
+  const places = new Map<string, Bucket>();
+  for (const p of people) {
+    if (!p.place) continue;
+    add(places, "all:" + p.place, p);
+    if (!bounded(p.bounds)) add(places, "sparse:" + p.place, p);
+  }
+  const byPlace = new Map([...places].map(([key, group]) => [key, intervals(group.people, years)]));
 
   return (p: SeedPerson, take: (q: SeedPerson) => boolean) => {
-    function visit(bucket?: Bucket) {
-      if (!bucket) return true;
-      const n = bucket.people.length;
-      for (let i = 0; i < n; i++) {
-        const q = bucket.people[(bucket.next + i) % n];
-        if (!take(q)) {
-          bucket.next = (bucket.next + 1) % n;
-          return false;
+    function search(node: Interval | undefined, [lo, hi]: YearBounds): boolean {
+      if (!node || node.max < lo || lo > hi) return true;
+      if (!search(node.left, [lo, hi])) return false;
+      if (node.lo > hi) return true;
+      if (node.hi >= lo && node.lo <= node.hi) {
+        const bucket = node.bucket;
+        const n = bucket.people.length;
+        for (let i = 0; i < n; i++) {
+          if (!take(bucket.people[(bucket.next + i) % n])) {
+            bucket.next = (bucket.next + 1) % n;
+            return false;
+          }
         }
       }
-      return true;
+      return search(node.right, [lo, hi]);
     }
-    if (!bounded(p.bounds)) {
-      if (p.place) visit(places.get(p.place));
-      return;
+    if (bounded(p.bounds)) {
+      for (const [gap, root] of roots.entries()) if (!search(root, windowFor(p, gap))) return;
     }
-    const [lo, hi] = p.bounds;
-    // Expand only until the nearest window fills the shortlist.
-    function search(node: Interval | undefined, gap: number): boolean {
-      if (!node || node.max < lo - gap) return true;
-      if (!search(node.left, gap)) return false;
-      if (node.lo > hi + gap) return true;
-      if (Math.max(0, node.lo - hi, lo - node.hi) === gap && !visit(node.bucket)) return false;
-      return search(node.right, gap);
+    if (p.place) {
+      const key = (bounded(p.bounds) ? "sparse:" : "all:") + p.place;
+      search(byPlace.get(key), windowFor(p, years));
     }
-    for (let gap = 0; gap <= years; gap++) if (!search(root, gap)) return;
-    if (p.place) visit(undated.get(p.place));
   };
 }
 
@@ -106,14 +116,14 @@ export function largeBlock(
           limited.add(p.id);
           return false;
         }
-        const [a,b] = reverse ? [q,p] : [p,q];
+        const [a, b] = reverse ? [q,p] : [p,q];
         const distance = bounded(p.bounds) && bounded(q.bounds) ? gap! : years + 1;
         proposals.set(a.id + "|" + b.id, { a, b, rank: (a.given === b.given ? 0 : years + 2) + distance });
         return true;
       };
       for (const name of [p.given, ""]) {
-        for (const sex of p.sex === "U" ? ["U","M","F"] : [p.sex,"U"]) {
-          for (const orientation of p.swapped ? ["="] : ["=","!"]) {
+        for (const sex of p.sex === "U" ? ["U", "M", "F"] : [p.sex, "U"]) {
+          for (const orientation of p.swapped ? ["="] : ["=", "!"]) {
             if (choices.size <= limit) indices.get(sex + orientation + name)?.(p, take);
           }
         }
@@ -123,7 +133,7 @@ export function largeBlock(
   propose(A, B, false);
   propose(B, A, true);
   const counts = new Map<string, number>();
-  for (const {a,b} of [...proposals.values()].sort((x,y) => x.rank - y.rank)) {
+  for (const { a, b } of [...proposals.values()].sort((x,y) => x.rank - y.rank)) {
     const x = counts.get(a.id) ?? 0;
     const y = counts.get(b.id) ?? 0;
     if (x >= limit || y >= limit) {
@@ -133,6 +143,6 @@ export function largeBlock(
     }
     counts.set(a.id, x + 1);
     counts.set(b.id, y + 1);
-    consider(a,b);
+    consider(a, b);
   }
 }

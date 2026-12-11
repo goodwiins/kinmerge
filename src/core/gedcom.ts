@@ -82,7 +82,9 @@ export function parseDateYear(value: string): DateYear {
   // Drop a trailing or embedded phrase in parentheses: "INT 1850 (about then)".
   const noPhrase = clean(v.replace(/\([^)]*\)?/g, " "));
   if (!noPhrase) return { year: null, problem: "a date phrase, not a date" };
-  v = noPhrase;
+  // A second endpoint may name a different calendar. Parse only the
+  // lower endpoint here. yearRange parses the upper endpoint separately.
+  v = noPhrase.split(/\s(?:AND|TO)\s/)[0];
   if (/(^|[\s\d])B\.?\s?C\.?(E\.?)?(?=\s|$)/.test(v)) return { year: null, problem: "a B.C. date" };
 
   let calendar = "GREGORIAN";
@@ -97,8 +99,6 @@ export function parseDateYear(value: string): DateYear {
       v = clean(v.replace(kw[1], " "));
     }
   }
-  // A range or period: use the first date only.
-  v = v.split(/\s(?:AND|TO)\s/)[0];
   // Remove qualifiers that do not change the year.
   v = clean(v.replace(/(^|\s)(ABT|CAL|EST|BEF|AFT|BET|FROM|TO|INT)(?=\s|$)/g, " "));
 

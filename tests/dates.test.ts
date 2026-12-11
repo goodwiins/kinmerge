@@ -30,3 +30,9 @@ it("keeps the exact two-year gate and excludes disjoint ranges", () => {
     expect(trees(person("A",raw),person("B","1908")).candidates()).toHaveLength(n);
   }
 });
+
+it("interprets the two calendars of a range independently", () => {
+  const e = trees(person("A","BET 1900 AND HEBREW 5670"), person("B","1908"));
+  expect(e.candidate("A:A|B:B").a.birthYear).toBe(1900);
+  expect(trees(person("A","BET 1900 AND HEBREW 5670"), person("B","1810")).candidates()).toHaveLength(0);
+});

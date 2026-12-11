@@ -1,3 +1,4 @@
+import { largeBlock } from "../src/core/common-names";
 import { expect, it } from "vitest";
 import { person, trees } from "./fixtures/linkage";
 
@@ -41,3 +42,23 @@ it("bounds comparisons for 5,000 namesakes and never overfills either side", () 
   expect(counts.size).toBe(5000);
   expect(Math.max(...counts.values())).toBeLessThanOrEqual(5);
 }, 60000);
+
+it("keeps impossible lifetimes out of the five-partner allowance", () => {
+  const others = Array.from({length:399}, (_,i) => person("R"+i,"1906")+"\n1 DEAT\n2 DATE 1906");
+  const e = trees(person("A","1908"), [...others, person("B","1906")].join("\n"));
+  expect(e.candidates().map(c => c.id)).toEqual(["A:A|B:B"]);
+});
+
+it("prunes disjoint open dates in the same town without a cross product", () => {
+  let visits = 0;
+  const side = (prefix: string, bounds: [number, number]) => Array.from({ length: 2500 }, (_, i) => ({
+    id: prefix+i, cid: prefix+i, place: "york,england", sex: "M", death: null, given: "morgan",
+    get bounds() { visits++; return bounds; },
+  }));
+  const left = side("A", [-Infinity, 1900]);
+  const right = side("B", [1910, Infinity]);
+  const limited = new Set<string>();
+  largeBlock(left, right, 2, 5, limited, () => { throw new Error("Disjoint ranges"); });
+  expect(limited.size).toBe(5000);
+  expect(visits).toBeLessThan(5000 * 100);
+});
