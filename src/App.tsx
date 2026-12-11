@@ -71,6 +71,8 @@ export default function App({ client }: { client: KinMergeClient }) {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [shownAt, setShownAt] = useState(0);
   const [version, setVersion] = useState(0);
+  // Invalidate prepared downloads as soon as a decision commits, even if refresh fails.
+  const [exportVersion, setExportVersion] = useState(0);
   const [deciding, setDeciding] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
@@ -318,6 +320,7 @@ export default function App({ client }: { client: KinMergeClient }) {
           setNotice({ kind: "refused", label, error: result.error ?? "The engine refused this merge." });
           return;
         }
+        setExportVersion((v) => v + 1);
         setNotice({ kind: "accepted", id: current.id, label, result });
         setFresh((prev) => new Set([...prev, ...result.newCandidates.map((c) => c.id)]));
         setPinned(result.newCandidates);
@@ -335,6 +338,7 @@ export default function App({ client }: { client: KinMergeClient }) {
         await client.reject(current.id);
         // A pinned snapshot can otherwise resurrect a rejected pair on the next refresh.
         setPinned(pinned.filter((c) => c.id !== current.id));
+        setExportVersion((v) => v + 1);
         setNotice({ kind: "rejected", id: current.id, label });
         const q = await refresh({ extras: pinned, removed: [current.id] });
         setSelectedId(q[Math.min(index, q.length - 1)]?.id ?? null);
@@ -364,6 +368,7 @@ export default function App({ client }: { client: KinMergeClient }) {
         setNotice({ kind: "undoFailed", label, error: r.error ?? "The engine could not undo this merge." });
         return;
       }
+      setExportVersion((v) => v + 1);
       setNotice({ kind: "undone", label });
       // The reopened pair may score below the top page; fetch it so it stays selectable.
       const back = await client.candidate(id).then(
@@ -581,7 +586,7 @@ export default function App({ client }: { client: KinMergeClient }) {
               onUndo={(c) => void undoAccept(c.id, pairLabel(c))}
             />
             {truth && <ResultsPanel result={evalResult} gain={gain} />}
-            <ExportPanel key={version} client={client} locked={deciding || loading} />
+            <ExportPanel key={exportVersion} client={client} locked={deciding || loading} />
           </div>
         )}
       </main>
