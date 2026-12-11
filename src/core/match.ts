@@ -574,15 +574,11 @@ function openTouching(db: Db, ids: string[]) {
   return [...seen.values()];
 }
 
-/** Rescore the open candidates that touch these person ids. Returns how many scores changed. */
+/** Refresh all evidence, but count only changes to the displayed total. */
 export function rescoreAround(db: Db, ids: string[], skip: Set<string> = new Set()): number {
   const open = openTouching(db, ids).filter((r) => !skip.has(`${r.a}|${r.b}`));
-  const rescores = scorePairs(db, open);
-  const changed = open
-    .map((o) => ({ ...o, score: rescores.get(`${o.a}|${o.b}`)! }))
-    .filter((o) => o.score && o.score.total !== o.old);
-  updateScores(db, changed);
-  return changed.length;
+  const rescores = refreshScores(db, open);
+  return open.filter((o) => rescores.get(`${o.a}|${o.b}`)!.total !== o.old).length;
 }
 
 function propagationRows(db: Db, cid: string): SideRow[] {
@@ -692,6 +688,7 @@ function relativeIds(db: Db, ids: string[]): Set<string> {
 function refreshScores(db: Db, pairs: ScoredPair[]) {
   const scores = scorePairs(db, pairs);
   updateScores(db, pairs.map((p) => ({ ...p, score: scores.get(`${p.a}|${p.b}`)! })));
+  return scores;
 }
 
 /**

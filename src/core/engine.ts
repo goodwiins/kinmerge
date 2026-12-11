@@ -217,7 +217,14 @@ export function createEngine(db: Db): KinMergeEngine {
     });
     undone.delete(id);
     reviewNeighbours = result.neighbours;
-    // Only the touched clusters are checked again; the old B cluster id is dropped from the cache.
+    // A restored anchor can reopen a parent suggestion far from this merge,
+    // clearing a cached two-parents flag for any of those parents' children.
+    if (flagCache) {
+      for (const pair of result.created) {
+        touched.add(pair.a.cid);
+        touched.add(pair.b.cid);
+      }
+    }
     touched.add(cid);
     const fresh = refreshFlags([...touched]);
     const flags = fresh.filter((f) => f.cids.includes(cid) && !before.has(flagKey(f)));

@@ -226,3 +226,60 @@ it("does not substitute a confirmed child's incompatible parent slots for a lost
   expect(engine.undo(husband, true).ok).toBe(true);
   expectReview(engine, wife);
 });
+
+const parent = "A:P|B:P";
+
+function extendedHousehold(surname: string, parentSurname: string) {
+  return household(surname).replace("0 TRLR", `0 @P@ INDI
+1 NAME Louis /${parentSurname}/
+1 SEX M
+1 BIRT
+2 DATE 1880
+0 @M@ INDI
+1 NAME Helen /Wood/
+1 SEX F
+1 BIRT
+2 DATE 1881
+0 @FP@ FAM
+1 HUSB @P@
+1 CHIL @W@
+0 @FM@ FAM
+1 HUSB @P@
+1 WIFE @M@
+0 TRLR`);
+}
+
+function extendedEngine(otherParentSurname: string) {
+  const engine = createEngine(createNodeDb());
+  engine.loadTree("A", "A.ged", extendedHousehold("Jones", "Jones"));
+  engine.loadTree("B", "B.ged", extendedHousehold("Taylor", otherParentSurname));
+  engine.seedCandidates();
+  expect(engine.accept(husband).ok).toBe(true);
+  return engine;
+}
+
+it("clears cached two-fathers flags when restoring a wife's parent suggestion", () => {
+  const engine = extendedEngine("Taylor");
+  expect(engine.accept(wife).ok).toBe(true);
+  expect(engine.candidate(parent)).toMatchObject({ status: "open", anchor: wife });
+  expect(engine.undo(husband, true).ok).toBe(true);
+  expect(engine.flags().map((f) => f.kind)).toContain("two-fathers");
+  expect(engine.accept(husband).ok).toBe(true);
+  expect(engine.candidate(parent)).toMatchObject({ status: "open", anchor: wife });
+  expect(engine.flags()).toEqual([]);
+});
+
+it("refreshes open reasons when restored support leaves the total capped at one", () => {
+  const engine = extendedEngine("Jones");
+  expect(engine.accept(mother).ok).toBe(true);
+  expect(engine.accept(wife).ok).toBe(true);
+  expect(engine.undo(husband, true).ok).toBe(true);
+  expect(engine.candidate(parent).score).toMatchObject({ total: 1, ctx: 0.33 });
+  const result = engine.accept(husband);
+  expect(result).toMatchObject({ ok: true, rescored: 0 });
+  const detail = engine.candidate(parent);
+  expect(detail.evidence.find((e) => e.title.startsWith("Relatives already"))!.rows).toHaveLength(2);
+  expect(detail.score).toMatchObject({ total: 1, ctx: 0.5 });
+  expect(detail.score.reasons).toContain("child already merged: Alice Jones");
+  expect(detail.score.reasons.join(" ")).not.toContain("child looks alike");
+});
