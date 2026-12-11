@@ -1,7 +1,7 @@
 // Candidate generation: name seeding, scoring, propagation from confirmed pairs
 // (PLAN.md "Matching" 1, 5). Relate does the graph work; score.ts does the arithmetic.
 import { CHUNK, chunks, SWAPPED } from "./load";
-import { pairContradictions, SCORE, scorePair, type ScorePerson, type ScoreRelative } from "./score";
+import { yearGap, yearRange, type YearBounds, pairContradictions, SCORE, scorePair, type ScorePerson, type ScoreRelative } from "./score";
 import type { Candidate, CandidateSource, CandidateStatus, Db, PersonView, Role, Row, ScoreBreakdown } from "./types";
 
 /** The person fields every query returns, as a map projection of `p`. */
@@ -34,6 +34,8 @@ export function toView(r: Row): PersonView {
     cid: r.cid as string,
   };
   // Optional fields are only set when the file has them, so plain records look as before.
+  if (r.bd) view.birthDate = r.bd as string;
+  if (r.dd) view.deathDate = r.dd as string;
   if (r.nsfx) view.nameSuffix = r.nsfx as string;
   const alts = parseAlts(r.alts);
   if (alts.length > 0) view.altNames = alts.map((n) => `${n.given} ${n.surname}`.trim());
@@ -67,7 +69,7 @@ export const label = (p: { given: string; surname: string; birthYear?: number | 
 
 /** The fields name seeding reads for every person. Blocking itself runs in seed(). */
 export const SEED_ROWS_CYPHER = `MATCH (p:Person)
-RETURN p.id AS id, p.tree AS tree, p.nk AS nk, p.sx AS sx, p.gx AS gx, p.by AS by, p.sex AS sex, p.cid AS cid,
+RETURN p.id AS id, p.tree AS tree, p.nk AS nk, p.sx AS sx, p.gx AS gx, p.by AS by, p.bd AS bd, p.sex AS sex, p.cid AS cid,
        p.given AS given`;
 
 /**
@@ -110,14 +112,14 @@ RETURN x.id AS anchorA, y.id AS anchorB, type(r1) AS relA, type(r2) AS relB, a.i
  * Pairing happens in propagate(), so the result is linear in family size.
  */
 export const PROPAGATE_CYPHER = `MATCH (x:Person {cid: $cid})-[:CHILD_IN]->(:Family)<-[s:SPOUSE_IN]-(r:Person)
-RETURN 'parent' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.gx AS gx, r.cid AS cid, r.given AS given
+RETURN 'parent' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.gx AS gx, r.cid AS cid, r.given AS given
 UNION ALL
 MATCH (x:Person {cid: $cid})-[:SPOUSE_IN]->(:Family)<-[s:SPOUSE_IN]-(r:Person)
 WHERE r.id <> x.id
-RETURN 'spouse' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.gx AS gx, r.cid AS cid, r.given AS given
+RETURN 'spouse' AS role, x.tree AS side, s.role AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.gx AS gx, r.cid AS cid, r.given AS given
 UNION ALL
 MATCH (x:Person {cid: $cid})-[:PARENT_OF]->(r:Person)
-RETURN 'child' AS role, x.tree AS side, null AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.gx AS gx, r.cid AS cid, r.given AS given`;
+RETURN 'child' AS role, x.tree AS side, null AS slot, x.id AS via, r.id AS id, r.sex AS sex, r.by AS by, r.bd AS bd, r.gx AS gx, r.cid AS cid, r.given AS given`;
 
 const CANDIDATE_RETURN = `RETURN ${PERSON("a")} AS a, ${PERSON("b")} AS b, m {.*} AS m`;
 
@@ -183,6 +185,7 @@ const asScoreRelative = (r: RelativeRow): ScoreRelative => ({
     surname: r.person.surname,
     sex: r.person.sex,
     by: r.person.birthYear,
+    bd: r.person.birthDate,
     bp: r.person.birthPlace,
     dy: r.person.deathYear,
     dp: r.person.deathPlace,
@@ -407,6 +410,7 @@ export const SEED = {
 
 interface SeedPerson {
   id: string;
+  bounds: YearBounds | null;
   by: number | null;
   sex: string;
   cid: string;
@@ -438,6 +442,7 @@ export function seed(db: Db): number {
     const keys = new Set<string>((r.nk as string[] | null) ?? [`${r.sx}|${r.gx}`]);
     const p: SeedPerson = {
       id: r.id as string,
+      bounds: yearRange((r.by as number | null) ?? null, r.bd as string | null),
       by: (r.by as number | null) ?? null,
       sex: (r.sex as string) ?? "U",
       cid: r.cid as string,
@@ -470,7 +475,7 @@ export function seed(db: Db): number {
     if (A.length + B.length <= SEED.bigBlock) {
       for (const a of A) {
         for (const b of B) {
-          if (a.by === null || b.by === null || Math.abs(a.by - b.by) <= SEED.years) consider(a, b);
+          if ((yearGap(a.bounds, b.bounds) ?? 0) <= SEED.years) consider(a, b);
         }
       }
       continue;
@@ -534,7 +539,7 @@ interface SideRow {
   via: string;
   id: string;
   sex: string;
-  by: number | null;
+  bounds: YearBounds | null;
   gx: string | null;
   cid: string;
   /** The given name as written, lower case; an exact match ranks first in very large families. */
@@ -564,7 +569,7 @@ function pairRelatives(as: SideRow[], bs: SideRow[]): { a: SideRow; b: SideRow }
     for (const b of bs) {
       if (!fits(a, b)) continue;
       const sameName = !!a.gx && a.gx === b.gx;
-      const gap = a.by !== null && b.by !== null ? Math.abs(a.by - b.by) : null;
+      const gap = yearGap(a.bounds, b.bounds);
       if (!sameName && (gap === null || gap > SCORE.yearGate)) continue;
       const sameGiven = a.given !== "" && a.given === b.given;
       near.push({ b, rank: (sameGiven ? 0 : 2000) + (sameName ? 0 : 1000) + (gap ?? 500) });
@@ -616,7 +621,7 @@ function propagationRows(db: Db, cid: string): SideRow[] {
     via: r.via as string,
     id: r.id as string,
     sex: (r.sex as string) ?? "U",
-    by: (r.by as number | null) ?? null,
+    bounds: yearRange((r.by as number | null) ?? null, r.bd as string | null),
     gx: (r.gx as string | null) ?? null,
     cid: r.cid as string,
     given: String(r.given ?? "").trim().toLowerCase(),

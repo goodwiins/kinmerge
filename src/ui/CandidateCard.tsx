@@ -21,9 +21,9 @@ const FIELDS: Field[] = [
   ["Suffix", (p) => p.nameSuffix || null],
   ["Other names", (p) => (p.altNames && p.altNames.length > 0 ? p.altNames.join("; ") : null)],
   ["Sex", (p) => (p.sex === "U" ? null : p.sex)],
-  ["Born", (p) => p.birthYear],
+  ["Born", (p) => p.birthDate ?? p.birthYear],
   ["Birth place", (p) => p.birthPlace],
-  ["Died", (p) => p.deathYear],
+  ["Died", (p) => p.deathDate ?? p.deathYear],
   ["Death place", (p) => p.deathPlace],
 ];
 

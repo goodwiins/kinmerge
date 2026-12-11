@@ -97,6 +97,8 @@ export interface PersonView {
   surname: string;
   sex: "M" | "F" | "U";
   birthYear: number | null;
+  birthDate?: string;
+  deathDate?: string;
   birthPlace: string | null;
   deathYear: number | null;
   deathPlace: string | null;

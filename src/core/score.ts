@@ -101,9 +101,22 @@ export const clamp01 = (x: number) => clamp(x, 0, 1);
 const round = (x: number) => Math.round(x * 1000) / 1000;
 const fullName = (p: ScorePerson) => `${p.given} ${p.surname}`.trim() || p.id;
 
-function yearSim(a: number | null, b: number | null): number | null {
-  if (a === null || b === null) return null; // null years never count as a match
-  return SCORE.yearSim[Math.abs(a - b)] ?? 0;
+export type YearBounds = [number, number];
+
+export function yearGap(a: YearBounds | null, b: YearBounds | null): number | null {
+  return a && b ? Math.max(0, a[0] - b[1], b[0] - a[1]) : null;
+}
+
+export function bounded(range: YearBounds | null): range is YearBounds {
+  return !!range && Number.isFinite(range[0]) && Number.isFinite(range[1]);
+}
+
+function yearSim(a: YearBounds | null, b: YearBounds | null): number | null {
+  // An open-ended date can contradict, but cannot establish agreement.
+  if (!bounded(a) || !bounded(b)) return null;
+  const similarity = SCORE.yearSim[yearGap(a, b)!] ?? 0;
+  // Overlapping estimates get at most the credit of a one-year difference.
+  return a[0] === a[1] && b[0] === b[1] ? similarity : Math.min(similarity, SCORE.yearSim[1]);
 }
 
 function textSim(a: string, b: string): number | null {
@@ -279,13 +292,16 @@ const sexConflict = (a: string, b: string) => a !== b && a !== "U" && b !== "U";
 export function yearRange(year: number | null, raw?: string | null): [number, number] | null {
   if (year === null) return null;
   const v = (raw ?? "").toUpperCase().replace(/\([^)]*\)?/g, " ").trim();
-  const esc = /@#D[^@]*@/.exec(v)?.[0] ?? "";
+  if (!v) return [year, year];
   const body = v.replace(/@#D[^@]*@/g, " ").trim();
-  const range = /^(BET|FROM)\s+(.*?)\s+(AND|TO)\s+(.*)$/.exec(body);
+  const range = /^(?:@#D[^@]*@\s*)?(?:BET\s+.+?\s+AND|FROM\s+.+?\s+TO)\s+(.+)$/.exec(v);
   if (range) {
-    const hi = parseYear(`${esc} ${range[4]}`);
-    return hi !== null && hi >= year ? [year, hi] : [year, year];
+    const hi = parseYear(range[1]);
+    return hi !== null && hi >= year ? [year, hi] : null;
   }
+  if (/^BET\b/.test(body)) return null;
+  if (/^FROM\b/.test(body)) return [year, Infinity];
+  if (/^TO\b/.test(body)) return [-Infinity, year];
   if (/^BEF\b/.test(body)) return [-Infinity, year - 1];
   if (/^AFT\b/.test(body)) return [year + 1, Infinity];
   if (/^(ABT|ABOUT|CAL|EST)\b/.test(body)) return [year - SCORE.aboutYears, year + SCORE.aboutYears];
@@ -298,8 +314,8 @@ export function attributeScore(a: ScorePerson, b: ScorePerson): { attr: number; 
   const parts: [number, number | null, string][] = [
     [w.given, givenSim(a, b), `given name ${a.given} / ${b.given}`],
     [w.surname, surnameSim(a.surname, b.surname), `surname ${a.surname} / ${b.surname}`],
-    [w.birthYear, yearSim(a.by, b.by), `born ${a.by} / ${b.by}`],
-    [w.deathYear, yearSim(a.dy, b.dy), `died ${a.dy} / ${b.dy}`],
+    [w.birthYear, yearSim(yearRange(a.by, a.bd), yearRange(b.by, b.bd)), `born ${a.bd ?? a.by} / ${b.bd ?? b.by}`],
+    [w.deathYear, yearSim(yearRange(a.dy, a.dd), yearRange(b.dy, b.dd)), `died ${a.dd ?? a.dy} / ${b.dd ?? b.dy}`],
     [w.birthPlace, textSim(placeKey(a.bp), placeKey(b.bp)), `birth place ${a.bp} / ${b.bp}`],
   ];
   let sum = 0;
@@ -335,13 +351,12 @@ export function contradictions(a: ScorePerson, b: ScorePerson): string[] {
   const sa = nameSuffix(a.given, a.suffix);
   const sb = nameSuffix(b.given, b.suffix);
   if (sa && sb && sa !== sb) out.push(`name suffixes differ: ${a.suffix || a.given} / ${b.suffix || b.given}`);
-  const far = (x: number | null, y: number | null) => x !== null && y !== null && Math.abs(x - y) > SCORE.yearGate;
-  if (far(a.by, b.by)) out.push(`birth years differ: ${a.by} / ${b.by}`);
-  if (far(a.dy, b.dy)) out.push(`death years differ: ${a.dy} / ${b.dy}`);
   const aBorn = yearRange(a.by, a.bd);
   const aDied = yearRange(a.dy, a.dd);
   const bBorn = yearRange(b.by, b.bd);
   const bDied = yearRange(b.dy, b.dd);
+  if ((yearGap(aBorn, bBorn) ?? 0) > SCORE.yearGate) out.push(`birth years differ: ${a.bd ?? a.by} / ${b.bd ?? b.by}`);
+  if ((yearGap(aDied, bDied) ?? 0) > SCORE.yearGate) out.push(`death years differ: ${a.dd ?? a.dy} / ${b.dd ?? b.dy}`);
   const diedBefore = (d: [number, number] | null, bornLater: [number, number] | null) =>
     d !== null && bornLater !== null && d[1] + SCORE.lifespanSlack < bornLater[0];
   if (diedBefore(aDied, bBorn)) out.push(`died ${a.dd ?? a.dy}, before the other was born (${b.bd ?? b.by})`);
@@ -382,8 +397,9 @@ export function namesSwapped(a: ScorePerson, b: ScorePerson): boolean {
 export function strongCaps(a: ScorePerson, b: ScorePerson): string[] {
   const out: string[] = [];
   if (sexConflict(a.sex, b.sex)) out.push("sex differs: not strong");
-  if (a.by !== null && b.by !== null && Math.abs(a.by - b.by) >= SCORE.capYears) {
-    out.push(`born ${Math.abs(a.by - b.by)} years apart: not strong`);
+  const gap = yearGap(yearRange(a.by, a.bd), yearRange(b.by, b.bd));
+  if (gap !== null && gap >= SCORE.capYears) {
+    out.push(`born ${gap} years apart: not strong`);
   }
   if (placesDiffer(a.bp, b.bp)) out.push(`born in different places: ${a.bp} / ${b.bp}`);
   return out;
@@ -394,7 +410,9 @@ const roleClass = (r: Role) => (r === "father" || r === "mother" || r === "paren
 /** Similarity used for fuzzy relative pairs, or null when they do not look alike. */
 function fuzzySim(a: ScorePerson, b: ScorePerson): number | null {
   if (a.sex !== b.sex) return null;
-  if (a.by === null || b.by === null || Math.abs(a.by - b.by) > SCORE.fuzzyYears) return null;
+  const left = yearRange(a.by, a.bd);
+  const right = yearRange(b.by, b.bd);
+  if (!bounded(left) || !bounded(right) || yearGap(left, right)! > SCORE.fuzzyYears) return null;
   const g = givenSim(a, b);
   return g !== null && g >= SCORE.fuzzyName ? g : null;
 }
