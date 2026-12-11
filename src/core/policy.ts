@@ -26,7 +26,7 @@ type Facts = { death: number | null; place: string | null };
 type Link = { id: string; role: string };
 
 /** Only used in the experimental benchmark. Facts and kinship are immutable within a run. */
-export function conservativePolicy(db: Db, mode: "attribute" | "graph") {
+export function conservativePolicy(db: Db, mode: "attribute" | "graph", limited: ReadonlySet<string>) {
   const facts = new Map<string, Facts>();
   for (const p of db.run("MATCH (p:Person) RETURN p.id AS id, p.bp AS place, p.dy AS year, p.dd AS raw")) {
     const exact = !p.raw || /^(?:\d{1,2} )?(?:[A-Z]{3} )?\d{3,4}$/i.test(String(p.raw).trim()) &&
@@ -99,7 +99,9 @@ export function conservativePolicy(db: Db, mode: "attribute" | "graph") {
         else if (best.get(id) === r.score) ties.add(id);
       }
     }
-    return rows.filter(r => [r.a, r.b].every(id => !ties.has(id) && best.get(id) === r.score))
+    // A truncated search can hide a tied or stronger rival. Keep the visible
+    // candidates in the ranking, but leave both endpoints for manual review.
+    return rows.filter(r => [r.a, r.b].every(id => !limited.has(id) && !ties.has(id) && best.get(id) === r.score))
       .filter(({ a, b }) => supported(a, b));
   }
   return { eligible, trusted };

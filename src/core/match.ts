@@ -93,8 +93,10 @@ RETURN pid, m.needsReview AS needsReview,
 /** Relatives of a and b that are already confirmed as one person. */
 export const CONFIRMED_CYPHER = `MATCH (a:Person {id: $a})-[ra:PARENT_OF|SPOUSE_OF]-(x:Person)
 MATCH (b:Person {id: $b})-[rb:PARENT_OF|SPOUSE_OF]-(y:Person)
+MATCH (a)-[pair:MAYBE_SAME]->(b)
 MATCH (x)-[m:MAYBE_SAME {status: 'accepted'}]->(y)
-WHERE x.cid = y.cid AND m.needsReview IS NULL AND $needsReview = false
+WHERE x.cid = y.cid AND m.needsReview IS NULL AND pair.needsReview IS NULL
+  AND (pair.status <> 'accepted' OR m.source = 'name' OR m.depth < pair.depth)
 RETURN type(ra) AS rel, x.id AS aRelative, y.id AS bRelative, x.given + ' ' + x.surname AS name`;
 
 /** The confirmed pair that unlocked a graph candidate and how both records hang off it. */
@@ -200,14 +202,14 @@ const asScoreRelative = (r: RelativeRow): ScoreRelative => ({
 interface ScoredPair {
   a: string;
   b: string;
-  needsReview?: boolean;
+  maxDepth?: number;
 }
 
 /**
  * Score many pairs. People and relatives are fetched in chunks of at most
  * CHUNK ids, so no query result grows with the total number of pairs.
  */
-export function scorePairs(db: Db, pairs: ScoredPair[]): Map<string, ScoreBreakdown> {
+export function scorePairs(db: Db, pairs: ScoredPair[], depths?: ReadonlyMap<string, number>): Map<string, ScoreBreakdown> {
   const out = new Map<string, ScoreBreakdown>();
   let group: ScoredPair[] = [];
   let ids = new Set<string>();
@@ -221,17 +223,19 @@ export function scorePairs(db: Db, pairs: ScoredPair[]): Map<string, ScoreBreakd
       l.push(asScoreRelative(r));
       rels.set(r.of, l);
     }
-    // A pair under review has no compatible confirmed relatives. The
-    // records can still look alike independently of any merge decisions.
-    const context = (id: string, review?: boolean) => {
+    // Keep fuzzy evidence, but hide confirmations and conflicts from
+    // relatives whose own support could depend on this pair.
+    const context = (id: string, maxDepth?: number) => {
       const relatives = rels.get(id) ?? [];
-      return review ? relatives.map((r) => ({ ...r, cid: r.id, cidTrees: [r.tree] })) : relatives;
+      if (!depths || maxDepth === undefined) return relatives;
+      return relatives.map(r => (depths.get(r.cid) ?? Infinity) <= maxDepth
+        ? r : { ...r, cid: r.id, cidTrees: [r.tree] });
     };
-    for (const { a, b, needsReview } of group) {
+    for (const { a, b, maxDepth } of group) {
       const pa = people.get(a);
       const pb = people.get(b);
       if (!pa || !pb) continue;
-      out.set(`${a}|${b}`, scorePair(toScorePerson(pa), toScorePerson(pb), context(a, needsReview), context(b, needsReview)));
+      out.set(`${a}|${b}`, scorePair(toScorePerson(pa), toScorePerson(pb), context(a, maxDepth), context(b, maxDepth)));
     }
     group = [];
     ids = new Set();
@@ -685,8 +689,8 @@ function relativeIds(db: Db, ids: string[]): Set<string> {
 }
 
 // Recompute reasons even when the displayed score stays capped at 1.
-function refreshScores(db: Db, pairs: ScoredPair[]) {
-  const scores = scorePairs(db, pairs);
+function refreshScores(db: Db, pairs: ScoredPair[], depths?: ReadonlyMap<string, number>) {
+  const scores = scorePairs(db, pairs, depths);
   updateScores(db, pairs.map((p) => ({ ...p, score: scores.get(`${p.a}|${p.b}`)! })));
   return scores;
 }
@@ -702,6 +706,8 @@ export function revalidateGraph(db: Db) {
   const byCluster = new Map(accepted.map((c) => [c.a.cid, c]));
   let layer = accepted.filter((c) => c.source === "name");
   const supported = new Set(layer.map((c) => c.id));
+  const depths = new Map(layer.map(c => [c.a.cid, 0]));
+  let depth = 0;
   const anchors = new Map<string, { anchor: string; anchorLabel: string }>();
   while (layer.length && supported.size < accepted.length) {
     const next = new Set<Candidate>();
@@ -724,7 +730,11 @@ export function revalidateGraph(db: Db) {
       }
     }
     layer = [...next];
-    for (const c of layer) supported.add(c.id);
+    depth++;
+    for (const c of layer) {
+      supported.add(c.id);
+      depths.set(c.a.cid, depth);
+    }
   }
 
   const restored: Candidate[] = [];
@@ -735,18 +745,21 @@ export function revalidateGraph(db: Db) {
     const anchor = evidence?.anchor ?? null;
     const anchorLabel = evidence?.anchorLabel ?? null;
     if (c.needsReview && evidence) restored.push(c);
-    if (c.anchor === anchor && c.anchorLabel === anchorLabel && !!c.needsReview === !evidence) continue;
-    changes.push({ a: c.a.id, b: c.b.id, anchor, anchorLabel, needsReview: evidence ? null : true });
+    changes.push({ a: c.a.id, b: c.b.id, anchor, anchorLabel, depth: depths.get(c.a.cid) ?? null, needsReview: evidence ? null : true });
   }
   for (const rows of chunks(changes)) {
     db.run(
       `UNWIND $rows AS r
        MATCH (:Person {id: r.a})-[m:MAYBE_SAME]->(:Person {id: r.b})
-       SET m.anchor = r.anchor, m.anchorLabel = r.anchorLabel, m.needsReview = r.needsReview`,
+       SET m.anchor = r.anchor, m.anchorLabel = r.anchorLabel, m.needsReview = r.needsReview, m.depth = r.depth`,
       { rows },
     );
   }
-  refreshScores(db, accepted.map((c) => ({ a: c.a.id, b: c.b.id, needsReview: !supported.has(c.id) })));
+  // Name roots can corroborate one another. Graph pairs require an earlier
+  // layer, and an unreachable pair (depth absent) gets no confirmations.
+  refreshScores(db, accepted.map(c => ({
+    a: c.a.id, b: c.b.id, maxDepth: c.source === "name" ? 0 : (depths.get(c.a.cid) ?? 0) - 1,
+  })), depths);
   const unsupported = accepted.filter((c) => !supported.has(c.id));
   const neighbours = relativeIds(db, unsupported.flatMap((c) => [c.a.id, c.b.id]));
   return { supported, restored, neighbours };

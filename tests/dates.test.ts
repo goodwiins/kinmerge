@@ -36,3 +36,25 @@ it("interprets the two calendars of a range independently", () => {
   expect(e.candidate("A:A|B:B").a.birthYear).toBe(1900);
   expect(trees(person("A","BET 1900 AND HEBREW 5670"), person("B","1810")).candidates()).toHaveLength(0);
 });
+
+it.each(["BEF 1912", "BET 1900 AND 1910"])("accepts overlapping %s without a flag or export warning", date => {
+  const e = trees(person("A", date), person("B", "1908"));
+  expect(e.accept("A:A|B:B")).toMatchObject({ ok: true, flags: [] });
+  expect(e.exportGedcom().warnings.join()).not.toContain("conflicting facts");
+});
+
+it.each([["BEF 1908", false], ["BET 1900 AND 1906", true]] as const)(
+  "describes %s as written and applies the flag and export thresholds separately", (date, flagged) => {
+    const e = trees(person("A", date), person("B", "1908"));
+    const result = e.accept("A:A|B:B");
+    expect(result.ok).toBe(true);
+    expect(result.flags).toHaveLength(flagged ? 1 : 0);
+    if (flagged) expect(result.flags[0].message).toContain(date);
+    expect(e.exportGedcom().warnings.join()).toContain(date + " (tree A) / 1908 (tree B), kept 1908");
+  });
+
+it("checks death date ranges and keeps the original qualified date in a warning", () => {
+  const e = trees(person("A")+"\n1 DEAT\n2 DATE AFT 1970", person("B")+"\n1 DEAT\n2 DATE BEF 1970");
+  expect(e.accept("A:A|B:B").flags[0].message).toContain("death year AFT 1970");
+  expect(e.exportGedcom().warnings.join()).toContain("AFT 1970 (tree A) / BEF 1970 (tree B), kept AFT 1970");
+});

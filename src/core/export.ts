@@ -1,5 +1,5 @@
 // Merged GEDCOM export: one INDI per cluster, families rebuilt at cluster level.
-import { describeValues, distinctValues, pickDate, pickPlace, placeDiffKey, type FactValue } from "./checks";
+import { conflictingYears, describeValues, yearLabel, distinctValues, pickDate, pickPlace, placeDiffKey, type FactValue } from "./checks";
 import { writeGedcom } from "./gedcom";
 import { label, parseAlts } from "./match";
 import type { Db, ExportResult, GFam, GIndi, LoadReport, Row } from "./types";
@@ -167,9 +167,9 @@ function mergePeople(members: Rec[]): { person: Merged; conflicts: string[] } {
   const note = (what: string, list: { value: unknown; trees: string[] }[], kept: unknown) => {
     if (list.length > 1) conflicts.push(`${what} ${describeValues(list)}, kept ${kept}`);
   };
-  note("birth year", distinctValues(births), birth?.value);
+  note("birth year", conflictingYears(births, 1), yearLabel(birth));
   note("birth place", distinctValues(bplaces, placeDiffKey), bp?.value);
-  note("death year", distinctValues(deaths), death?.value);
+  note("death year", conflictingYears(deaths, 1), yearLabel(death));
   note("death place", distinctValues(dplaces, placeDiffKey), dp?.value);
 
   return {

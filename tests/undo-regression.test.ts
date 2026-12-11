@@ -283,3 +283,48 @@ it("refreshes open reasons when restored support leaves the total capped at one"
   expect(detail.score.reasons).toContain("child already merged: Alice Jones");
   expect(detail.score.reasons.join(" ")).not.toContain("child looks alike");
 });
+
+it("does not use descendants as confirmations after undoing an unrelated pair", () => {
+  const engine = createEngine(createNodeDb());
+  const other = "A:I|B:I";
+  for (const side of ["A", "B"] as const) {
+    engine.loadTree(side, side+".ged", chain(side === "A" ? "Jones" : "Taylor").replace("0 TRLR", `0 @I@ INDI
+1 NAME Isidore /Rodriguez/
+1 BIRT
+2 DATE 1889
+0 TRLR`));
+  }
+  engine.seedCandidates();
+  const before = engine.candidate(husband).score;
+  for (const id of [husband, wife, grandchild, other]) expect(engine.accept(id).ok).toBe(true);
+  expect(engine.undo(other, true).ok).toBe(true);
+  const confirmed = (id: string) => engine.candidate(id).evidence.find(e => e.title.startsWith("Relatives already"))!.rows;
+  expect(engine.candidate(husband).score).toEqual(before);
+  expect(confirmed(husband)).toEqual([]);
+  expect(engine.candidate(wife).score.reasons.join()).not.toContain("child already merged");
+  expect(confirmed(wife)).toEqual([expect.objectContaining({ aRelative: "A:H" })]);
+  expect(confirmed(grandchild)).toEqual([expect.objectContaining({ aRelative: "A:W" })]);
+});
+
+it("retains confirmations from relatives who matched independently by name", () => {
+  const engine = confirmParents();
+  expect(engine.accept(child).ok).toBe(true);
+  expect(engine.undo(child, true).ok).toBe(true);
+  const detail = engine.candidate(father);
+  expect(detail.score.reasons).toContain("spouse already merged: Helen Shaw");
+  expect(detail.evidence.find(e => e.title.startsWith("Relatives already"))!.rows)
+    .toEqual([expect.objectContaining({ aRelative: "A:M" })]);
+});
+
+it("excludes confirmations from a graph pair at the same depth", () => {
+  const engine = confirmChain("Young");
+  expect(engine.accept(greatGrandchild).ok).toBe(true);
+  expect(engine.undo(husband).ok).toBe(true);
+  expect(engine.accept(husband).ok).toBe(true);
+  const detail = engine.candidate(wife);
+  expect(detail.anchor).toBe(husband);
+  expect(engine.candidate(grandchild).anchor).toBe(greatGrandchild);
+  expect(detail.score.reasons.join()).not.toContain("child already merged");
+  expect(detail.evidence.find(e => e.title.startsWith("Relatives already"))!.rows)
+    .toEqual([expect.objectContaining({ aRelative: "A:H" })]);
+});

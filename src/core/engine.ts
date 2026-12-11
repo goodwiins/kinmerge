@@ -110,7 +110,7 @@ export interface EvalWithUnknown extends EvalResult {
 }
 
 export function createEngine(db: Db): KinMergeEngine {
-  let limitedSearchPeople = 0;
+  let limitedSearch = new Set<string>();
   let reports: Partial<Record<TreeId, LoadReport>> = {};
   /** Flags by key; null until first asked for, then kept current by accept, reject and undo. */
   let flagCache: Map<string, Flag> | null = null;
@@ -168,9 +168,13 @@ export function createEngine(db: Db): KinMergeEngine {
         { a: c.a.id, b: c.b.id },
       );
       db.run("MATCH (m:Person {cid: $old}) SET m.cid = $cid", { old: c.b.cid, cid });
+      const anchor = c.anchor && resolveId(db, c.anchor);
+      const depth = anchor ? db.run(
+        "MATCH (:Person {id: $a})-[m:MAYBE_SAME]->(:Person {id: $b}) RETURN m.depth + 1 AS depth", anchor,
+      )[0].depth : 0;
       db.run(
-        "MATCH (:Person {id: $a})-[m:MAYBE_SAME]->(:Person {id: $b}) SET m.status = 'accepted', m.auto = null, m.autoReason = null",
-        { a: c.a.id, b: c.b.id },
+        "MATCH (:Person {id: $a})-[m:MAYBE_SAME]->(:Person {id: $b}) SET m.status = 'accepted', m.auto = null, m.autoReason = null, m.depth = $depth",
+        { a: c.a.id, b: c.b.id, depth },
       );
       // Other open candidates of a or b can no longer be accepted (one record per tree per person).
       // The accepted id is kept on the edge so undo() can reopen exactly these.
@@ -351,7 +355,7 @@ export function createEngine(db: Db): KinMergeEngine {
       reports = {};
       undone.clear();
       reviewNeighbours.clear();
-      limitedSearchPeople = 0;
+      limitedSearch.clear();
       flagCache = null;
     },
 
@@ -373,7 +377,7 @@ export function createEngine(db: Db): KinMergeEngine {
         }
       }
       flagCache = null;
-      limitedSearchPeople = 0;
+      limitedSearch.clear();
       const counts = loadDoc(db, tree, doc);
       const report: LoadReport = { tree, fileName, ...counts, unsupported: doc.unsupported, warnings };
       reports[tree] = report;
@@ -383,7 +387,7 @@ export function createEngine(db: Db): KinMergeEngine {
     seedCandidates: () => {
       const limited = new Set<string>();
       const n = inTransaction(db, () => seed(db, limited));
-      limitedSearchPeople = limited.size;
+      limitedSearch = limited;
       flagCache = null; // open candidates changed: "parents under review" may differ
       return n;
     },
@@ -397,7 +401,7 @@ export function createEngine(db: Db): KinMergeEngine {
       const relParams = { ids: [c.a.id, c.b.id] };
       const relRows = db.run(RELATIVES_CYPHER, relParams);
       evidence.push({ title: "Relatives of both records", cypher: RELATIVES_CYPHER, params: relParams, rows: relRows });
-      const confParams = { a: c.a.id, b: c.b.id, needsReview: !!c.needsReview };
+      const confParams = { a: c.a.id, b: c.b.id };
       evidence.push({
         title: "Relatives already confirmed as the same person",
         cypher: CONFIRMED_CYPHER,
@@ -445,7 +449,7 @@ export function createEngine(db: Db): KinMergeEngine {
         if (r.source === "graph") candidates.viaGraph += r.n as number;
       }
       const clusters = db.run("MATCH (p:Person) RETURN count(DISTINCT p.cid) AS n")[0].n as number;
-      return { people, candidates, clusters, limitedSearchPeople, flags: allFlags().length };
+      return { people, candidates, clusters, limitedSearchPeople: limitedSearch.size, flags: allFlags().length };
     },
 
     exportGedcom: () => exportMerged(db, [reports.A, reports.B].filter((r): r is LoadReport => !!r)),
@@ -491,7 +495,7 @@ export function createEngine(db: Db): KinMergeEngine {
     autoMerge(mode, threshold, policy = "legacy") {
       let accepted = 0;
       if (policy === "conservative") {
-        const { eligible, trusted } = conservativePolicy(db, mode);
+        const { eligible, trusted } = conservativePolicy(db, mode, limitedSearch);
         for (;;) {
           const next = eligible(threshold).find(({ a, b }) => accept(`${a}|${b}`, mode === "graph").ok);
           if (!next) break;

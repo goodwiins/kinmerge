@@ -60,3 +60,14 @@ it("provides the full competing IDs for ties on both endpoints", () => {
   const e = trees([one,twins[0]].join("\n"),twins.join("\n"));
   expect(e.candidate("A:X|B:Y").tiedAlternatives?.sort()).toEqual(["A:X|B:Z","A:Y|B:Y"]);
 });
+
+it.each(["graph", "attribute"] as const)("defers %s decisions when a shortlist can hide a tied rival", mode => {
+  const others = Array.from({ length: 398 }, (_, i) => person("R"+i, "1908", "Hove, England"));
+  const alternatives = [one, ...others, twins[0]];
+  for (const order of [alternatives, [...alternatives].reverse()]) {
+    const e = trees(person("A", "1908", "York, England"), order.join("\n"));
+    expect(e.autoMerge(mode, 0.5, "conservative").accepted).toBe(0);
+    expect(e.stats().candidates.open).toBe(5);
+    expect(e.accept(e.candidates()[0].id).ok).toBe(true);
+  }
+});
