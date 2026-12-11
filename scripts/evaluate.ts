@@ -23,6 +23,8 @@ export const TRAIN_SEEDS = [101, 102, 103, 104, 105];
 export const HELD_OUT_SEEDS = [201, 202, 203, 204, 205, 206, 207, 208, 209, 210];
 export type Mode = "attribute" | "graph";
 
+type Policy = "legacy" | "conservative";
+
 export interface SeedResult {
   seed: number;
   mode: Mode;
@@ -43,7 +45,7 @@ const f1 = (p: number | null, r: number | null) =>
   p === null || r === null ? null : p + r === 0 ? 0 : (2 * p * r) / (p + r);
 const metric = (x: number | null) => x === null ? "N/A" : x.toFixed(3);
 
-export function runSeed(seed: number, mode: Mode, threshold = SCORE.suggest): SeedResult {
+export function runSeed(seed: number, mode: Mode, threshold: number = SCORE.suggest, policy: Policy = "legacy"): SeedResult {
   const t0 = performance.now();
   const demo = makeDemo(seed);
   const engine = createEngine(createNodeDb());
@@ -52,7 +54,7 @@ export function runSeed(seed: number, mode: Mode, threshold = SCORE.suggest): Se
   engine.seedCandidates();
   const initial = new Set(engine.candidates().map(c => `${c.a.xref}|${c.b.xref}`));
   const covered = demo.truth.filter(t => initial.has(`${t.a}|${t.b}`)).length;
-  const { accepted } = engine.autoMerge(mode, threshold);
+  const { accepted } = engine.autoMerge(mode, threshold, policy);
   const ev = engine.evaluate(demo.truth);
   const truth = new Set(demo.truth.map((t) => `${t.a}|${t.b}`));
   const viaGraph = engine
@@ -88,11 +90,11 @@ const fmt = (values: (number | null)[], digits = 3) => {
   return `${mean.toFixed(digits)} ± ${sd.toFixed(digits)}${count}`;
 };
 
-export function evaluateSeeds(seeds: number[], log = false): SeedResult[] {
+export function evaluateSeeds(seeds: number[], log = false, policy: Policy = "legacy", threshold: number = SCORE.suggest): SeedResult[] {
   const out: SeedResult[] = [];
   for (const seed of seeds) {
     for (const mode of ["attribute", "graph"] as const) {
-      const r = runSeed(seed, mode);
+      const r = runSeed(seed, mode, threshold, policy);
       out.push(r);
       if (log) {
         console.error(
@@ -210,10 +212,12 @@ npm run evaluate:train  # training seeds used for tuning, prints only
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const here = dirname(fileURLToPath(import.meta.url));
   const train = process.argv.includes("--train");
-  const results = evaluateSeeds(train ? TRAIN_SEEDS : HELD_OUT_SEEDS, true);
+  const policy = process.argv.includes("--conservative") ? "conservative" : "legacy";
+  const threshold = process.argv.includes("--strong") ? SCORE.strong : SCORE.suggest;
+  const results = evaluateSeeds(train ? TRAIN_SEEDS : HELD_OUT_SEEDS, true, policy, threshold);
   const table = summaryTable(results);
-  console.log(`\n${train ? "Training" : "Held-out"} seeds, threshold ${SCORE.suggest}\n\n${table}`);
-  if (!train) {
+  console.log(`\n${train ? "Training" : "Held-out"} seeds, ${policy}, threshold ${threshold}\n\n${table}`);
+  if (!train && policy === "legacy" && threshold === SCORE.suggest) {
     const out = resolve(here, "../docs/RESULTS.md");
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, resultsMarkdown(results, here));

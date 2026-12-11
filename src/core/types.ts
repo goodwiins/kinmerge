@@ -165,6 +165,7 @@ export interface Evidence {
 }
 
 export interface CandidateDetail extends Candidate {
+  tiedAlternatives?: string[];
   left: Neighbourhood;
   right: Neighbourhood;
   evidence: Evidence[];
@@ -264,7 +265,7 @@ export interface KinMergeEngine {
    * 'graph': repeatedly accept the best open candidate >= threshold, which
    * propagates, until none is left.
    */
-  autoMerge(mode: "attribute" | "graph", threshold: number): { accepted: number };
+  autoMerge(mode: "attribute" | "graph", threshold: number, policy?: "legacy" | "conservative"): { accepted: number };
   /** Read-only Cypher for "Show Cypher" re-runs. Rejects writes. */
   query(cypher: string, params?: Params): Row[];
 }

@@ -1,3 +1,4 @@
+import { conservativePolicy, tiedAlternatives } from "./policy";
 // The KinMerge engine: every KinMergeEngine method, on a Relate Db.
 import { ancestorPath, computeFlags, flagKey, newlyRefused, refusalReason } from "./checks";
 import { inTransaction } from "./db";
@@ -406,6 +407,7 @@ export function createEngine(db: Db): KinMergeEngine {
       }
       return {
         ...c,
+        tiedAlternatives: tiedAlternatives(db, c),
         left: neighbourhood(relRows, c.a.id, "B"),
         right: neighbourhood(relRows, c.b.id, "A"),
         evidence,
@@ -474,8 +476,19 @@ export function createEngine(db: Db): KinMergeEngine {
       };
     },
 
-    autoMerge(mode, threshold) {
+    autoMerge(mode, threshold, policy = "legacy") {
       let accepted = 0;
+      if (policy === "conservative") {
+        const { eligible, trusted } = conservativePolicy(db, mode);
+        for (;;) {
+          const next = eligible(threshold).find(({ a, b }) => accept(`${a}|${b}`, mode === "graph").ok);
+          if (!next) break;
+          if (mode === "graph") trusted.set(next.a, next.b);
+          accepted++;
+        }
+        flagCache = null;
+        return { accepted };
+      }
       if (mode === "attribute") {
         // Name candidates only, scored once, no propagation: the name-only baseline.
         const list = listCandidates(db, { status: "open" }).filter(

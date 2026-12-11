@@ -501,3 +501,11 @@ export function scorePair(
   if (caps.length > 0) total = Math.min(total, round(SCORE.strong - SCORE.capMargin));
   return { attr: at.attr, ctx, total, reasons: [...against, ...caps, ...cx.reasons, ...at.reasons] };
 }
+
+/** Conservative exact locality key. A country or a placeholder alone is too broad. */
+export function specificPlace(place: string | null): string | null {
+  const parts = placeParts(place);
+  if (parts.length < 2 || !place?.split(",")[0].trim() ||
+      /^(unknown|unk|private|living|unspecified|not known|n a|none|missing)$/i.test(parts[0])) return null;
+  return parts.join(",");
+}
